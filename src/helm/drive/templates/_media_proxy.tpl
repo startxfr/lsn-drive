@@ -2,7 +2,8 @@
 nginx.conf of the media proxy (media_proxy.yaml): the probe on :8080, and for `/media/preview/` and `/media/` an `auth_request` to the backend, then the
 object storage with the S3 signature headers the backend returned. Same logic as the Docs chart and as the Compose nginx of the project, with Drive's
 two locations (both map to the same object key), the Content-Disposition relayed from the backend and the security headers of
-`ingressMedia.securityHeaders` and `ingressMediaPreview.securityHeaders`.
+`ingressMedia.securityHeaders` and `ingressMediaPreview.securityHeaders`. Path-style addressing only: that is how the backend signs with an explicit
+`AWS_S3_ENDPOINT_URL`, on AWS too (checked on a real bucket).
 Requires top level scope
 */}}
 {{- define "drive.mediaProxy.nginxConf" -}}
@@ -11,13 +12,9 @@ Requires top level scope
 {{- $s3Host := $s3.host | default .Values.serviceMedia.host -}}
 {{- $s3Address := $s3.address | default $s3Host -}}
 {{- $s3Port := $s3.port | default .Values.serviceMedia.port | toString -}}
-{{- $virtual := eq (toString $s3.addressing) "virtual" -}}
 {{- $s3Default := or (and (eq $s3.scheme "https") (eq $s3Port "443")) (and (eq $s3.scheme "http") (eq $s3Port "80")) -}}
-{{- /* with virtual-host addressing the bucket is part of the host the backend signs for, and of the host connected to */ -}}
-{{- $signedHost := ternary (printf "%s.%s" $bucket $s3Host) $s3Host $virtual -}}
-{{- $connectHost := ternary (printf "%s.%s" $bucket $s3Address) $s3Address $virtual -}}
-{{- $hostHeader := ternary $signedHost (printf "%s:%s" $signedHost $s3Port) $s3Default -}}
-{{- $keyPath := ternary "/$key" (printf "/%s/$key" $bucket) $virtual -}}
+{{- $hostHeader := ternary $s3Host (printf "%s:%s" $s3Host $s3Port) $s3Default -}}
+{{- $keyPath := printf "/%s/$key" $bucket -}}
 worker_processes auto;
 pid /tmp/nginx.pid;
 error_log /dev/stderr warn;
@@ -54,7 +51,7 @@ http {
       proxy_set_header Cookie "";
       proxy_set_header Range $http_range;
       proxy_ssl_server_name on;
-      set $s3 "{{ $s3.scheme }}://{{ $connectHost }}:{{ $s3Port }}";
+      set $s3 "{{ $s3.scheme }}://{{ $s3Address }}:{{ $s3Port }}";
       rewrite ^ {{ $keyPath }} break;
       proxy_pass $s3;
 {{- include "drive.mediaProxy.headers" (dict "headers" $location.headers) }}

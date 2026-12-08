@@ -273,8 +273,7 @@ podMonitor:
 ## @param mediaProxy.s3.host Host of the object storage, the host the backend signs for (the host of `AWS_S3_ENDPOINT_URL`). Defaults to `serviceMedia.host`
 ## @param mediaProxy.s3.address Address to connect to, when it differs from the host the backend signs for. nginx resolves it with the cluster DNS and ignores the `search` domains: a Service must be given fully qualified (`minio.<namespace>.svc.cluster.local`). Defaults to `mediaProxy.s3.host`
 ## @param mediaProxy.s3.port Port of the object storage. Defaults to `serviceMedia.port`
-## @param mediaProxy.s3.bucket Bucket holding the files (`AWS_STORAGE_BUCKET_NAME`), required when the proxy is on
-## @param mediaProxy.s3.addressing How the backend addresses the bucket: `path` (`<host>/<bucket>/<key>`, MinIO and most S3 compatible storages) or `virtual` (`<bucket>.<host>/<key>`, the AWS default)
+## @param mediaProxy.s3.bucket Bucket holding the files (`AWS_STORAGE_BUCKET_NAME`), required when the proxy is on. The backend signs path-style (`<host>/<bucket>/<key>`), which is what an explicit `AWS_S3_ENDPOINT_URL` gives, on AWS too
 ## @param mediaProxy.authPath Path of the backend endpoint that decides who may read a file
 ## @param mediaProxy.resources Resource requirements of the proxy
 ## @param mediaProxy.securityContext Security context of the proxy container
@@ -297,7 +296,6 @@ mediaProxy:
     address: ""
     port: ""
     bucket: ""
-    addressing: path
   authPath: /api/v1.0/items/media-auth/
   resources: {}
   securityContext:

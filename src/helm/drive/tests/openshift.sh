@@ -82,7 +82,7 @@ set -- $verdict
 if [ "${3:-}" = "none" ] && [ "${1:-0}" -ge 8 ] && [ "${2:-0}" -ge 6 ]; then ok "jobs: none of $1 Job and CronJob pods matches one of $2 selectors, all are labelled"; else ko "jobs: $verdict"; fi
 # celery beat never runs twice
 count "beat: Recreate strategy by default"      1 '^    type: Recreate$' --show-only templates/backend_celery_beat.yaml
-# media proxy (ADR-0013): /media/ and /media/preview/, Content-Disposition relayed, path or virtual-host addressing
+# media proxy (ADR-0013): /media/ and /media/preview/, Content-Disposition relayed, path-style addressing
 media=(--set ingressMedia.enabled=true --set ingressMedia.host=h.example.com --set ingressMediaPreview.enabled=true --set ingressMediaPreview.host=h.example.com --set mediaProxy.s3.bucket=bkt)
 count "media: proxy Deployment rendered with openshift"   1 '^kind: Deployment$' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: both locations in the nginx configuration"  2 'location ~ \^/media/(preview/)?\(\?<key>\.\+\)\$ \{' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
@@ -90,9 +90,7 @@ count "media: Content-Disposition relayed on both"        2 'add_header Content-
 count "media: CSP and nosniff on both"                    4 'add_header (Content-Security-Policy|X-Content-Type-Options) ' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: Routes /media/ and /media/preview/ to the proxy" 2 '^    name: d-drive-media-proxy$' --set openshift=true "${media[@]}" --show-only templates/routes.yaml
 count "media: no ExternalName Service with the proxy"     0 'type: ExternalName' --set openshift=true "${media[@]}"
-count "media: path-style key path by default"             2 'rewrite \^ /bkt/\$key break;' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
-count "media: virtual-host addressing signs for the bucket host" 2 'proxy_set_header Host bkt.s3.example.com:9000;' --set openshift=true "${media[@]}" --set mediaProxy.s3.host=s3.example.com --set mediaProxy.s3.port=9000 --set mediaProxy.s3.addressing=virtual --show-only templates/media_proxy.yaml
-count "media: virtual-host key path has no bucket"        2 'rewrite \^ /\$key break;' --set openshift=true "${media[@]}" --set mediaProxy.s3.addressing=virtual --show-only templates/media_proxy.yaml
+count "media: path-style key path"                       2 'rewrite \^ /bkt/\$key break;' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: off by default, ingresses as before"        0 'media-proxy' --set openshift=false "${media[@]}"
 count "media: opt-in without openshift, Prefix paths"     2 'pathType: Prefix' --set mediaProxy.enabled=true "${media[@]}" --show-only templates/ingress_media.yaml --show-only templates/ingress_media_preview.yaml
 count "media: nginx-only annotations are dropped in proxy mode" 0 'nginx.ingress.kubernetes.io/(auth-url|upstream-vhost|configuration-snippet)' --set mediaProxy.enabled=true "${media[@]}" --show-only templates/ingress_media.yaml
