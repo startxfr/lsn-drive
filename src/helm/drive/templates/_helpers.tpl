@@ -313,6 +313,13 @@ A user-provided configuration-snippet annotation takes precedence over this defa
 {{/* Add the default security headers snippet to the annotations of a media ingress. */}}
 {{- define "drive.mediaIngressAnnotations" -}}
 {{- $annotations := deepCopy .annotations | default dict -}}
+{{- if .proxy -}}
+{{- /* the media proxy does what these annotations asked of ingress-nginx */ -}}
+{{- range $key := list "auth-url" "auth-response-headers" "upstream-vhost" "configuration-snippet" "rewrite-target" -}}
+{{- $_ := unset $annotations (printf "nginx.ingress.kubernetes.io/%s" $key) -}}
+{{- end -}}
+{{- toYaml $annotations -}}
+{{- else -}}
 {{- if not (hasKey $annotations "nginx.ingress.kubernetes.io/configuration-snippet") -}}
 {{-   $snippet := include "drive.mediaSecurityHeadersSnippet" . -}}
 {{-   if $snippet -}}
@@ -320,6 +327,7 @@ A user-provided configuration-snippet annotation takes precedence over this defa
 {{-   end -}}
 {{- end -}}
 {{- toYaml $annotations -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
@@ -462,4 +470,43 @@ Requires top level scope
 {{- end -}}
 {{- include "drive.env.transformDict" $missing -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+"true" when `/media/` and `/media/preview/` are served by the media proxy of the chart: one of the media ingresses is on, and `mediaProxy.enabled`
+is true, or unset while running for OpenShift.
+Requires top level scope
+*/}}
+{{- define "drive.mediaProxy" -}}
+{{- if or .Values.ingressMedia.enabled .Values.ingressMediaPreview.enabled -}}
+{{- $enabled := .Values.mediaProxy.enabled -}}
+{{- if kindIs "invalid" $enabled -}}
+{{- include "drive.openshift" . -}}
+{{- else if $enabled -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- define "drive.mediaProxy.fullname" -}}
+{{- printf "%s-media-proxy" (include "drive.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+The security headers of one media location, from `ingressMedia.securityHeaders` or `ingressMediaPreview.securityHeaders`, as nginx directives.
+Requires a dict with "headers" (the securityHeaders map).
+*/}}
+{{- define "drive.mediaProxy.headers" -}}
+{{- $h := .headers -}}
+{{- if $h.relayContentDisposition }}
+      auth_request_set $mediaContentDisposition $upstream_http_content_disposition;
+      proxy_hide_header Content-Disposition;
+      add_header Content-Disposition $mediaContentDisposition;
+{{- end }}
+{{- if $h.contentSecurityPolicy }}
+      add_header Content-Security-Policy {{ $h.contentSecurityPolicy | quote }} always;
+{{- end }}
+{{- if $h.xContentTypeOptions }}
+      add_header X-Content-Type-Options {{ $h.xContentTypeOptions | quote }} always;
+{{- end }}
 {{- end }}

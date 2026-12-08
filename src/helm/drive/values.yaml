@@ -264,6 +264,57 @@ podMonitor:
   relabelings: []
   metricRelabelings: []
 
+## @param mediaProxy.enabled Serve `/media/` and `/media/preview/` through a small nginx of the chart instead of the ingress controller annotations (auth-url, upstream-vhost, regex paths, ExternalName), which only ingress-nginx understands. It checks access with the backend (`/api/v1.0/items/media-auth/`), reads the object with the signature headers the backend returns, and keeps the security headers and the Content-Disposition of the backend. `null` follows `openshift`: on with OpenShift, off otherwise. It only exists when `ingressMedia.enabled` or `ingressMediaPreview.enabled` is true
+## @param mediaProxy.image.repository Repository of the nginx image (an unprivileged one, listening on 8080)
+## @param mediaProxy.image.tag Tag of the nginx image
+## @param mediaProxy.image.pullPolicy Pull policy of the nginx image
+## @param mediaProxy.replicas Number of proxy replicas
+## @param mediaProxy.s3.scheme Scheme of the object storage (`http` or `https`)
+## @param mediaProxy.s3.host Host of the object storage, the host the backend signs for (the host of `AWS_S3_ENDPOINT_URL`). Defaults to `serviceMedia.host`
+## @param mediaProxy.s3.address Address to connect to, when it differs from the host the backend signs for. nginx resolves it with the cluster DNS and ignores the `search` domains: a Service must be given fully qualified (`minio.<namespace>.svc.cluster.local`). Defaults to `mediaProxy.s3.host`
+## @param mediaProxy.s3.port Port of the object storage. Defaults to `serviceMedia.port`
+## @param mediaProxy.s3.bucket Bucket holding the files (`AWS_STORAGE_BUCKET_NAME`), required when the proxy is on
+## @param mediaProxy.s3.addressing How the backend addresses the bucket: `path` (`<host>/<bucket>/<key>`, MinIO and most S3 compatible storages) or `virtual` (`<bucket>.<host>/<key>`, the AWS default)
+## @param mediaProxy.authPath Path of the backend endpoint that decides who may read a file
+## @param mediaProxy.resources Resource requirements of the proxy
+## @param mediaProxy.securityContext Security context of the proxy container
+## @param mediaProxy.podAnnotations Annotations of the proxy Pods
+## @param mediaProxy.nodeSelector Node selector of the proxy Pods
+## @param mediaProxy.tolerations Tolerations of the proxy Pods
+## @param mediaProxy.affinity Affinity of the proxy Pods
+## @param mediaProxy.topologySpreadConstraints Topology spread constraints of the proxy Pods
+## @param mediaProxy.priorityClassName Priority class of the proxy Pods
+mediaProxy:
+  enabled: null
+  image:
+    repository: nginxinc/nginx-unprivileged
+    tag: 1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+    pullPolicy: IfNotPresent
+  replicas: 1
+  s3:
+    scheme: http
+    host: ""
+    address: ""
+    port: ""
+    bucket: ""
+    addressing: path
+  authPath: /api/v1.0/items/media-auth/
+  resources: {}
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - "ALL"
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+
 ## @param serviceMedia.host
 ## @param serviceMedia.port
 ## @param serviceMedia.annotations

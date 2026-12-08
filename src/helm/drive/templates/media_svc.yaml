@@ -1,3 +1,4 @@
+{{- if not (include "drive.mediaProxy" .) -}}
 {{- $fullName := include "drive.fullname" . -}}
 {{- $component := "media" -}}
 apiVersion: v1
@@ -12,3 +13,4 @@ metadata:
 spec:
   type: ExternalName
   externalName: {{ $.Values.serviceMedia.host }}
+{{- end }}

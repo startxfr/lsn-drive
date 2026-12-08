@@ -1,6 +1,7 @@
 {{- /*
 OpenShift: a Route in place of each Ingress (`openshift: true`, or `auto` on a cluster serving route.openshift.io/v1). The router terminates TLS
 (route.tls), needs no TLS Secret and ignores the nginx annotations, so nothing here depends on an ingress controller. Route paths are prefixes.
+The media Routes go to the media proxy (media_proxy.yaml): the ExternalName Service of the nginx mode cannot be routed.
 Not rendered: the PostHog Ingresses (ExternalName backends the router does not route).
 */ -}}
 {{- if include "drive.openshift" . -}}
@@ -19,6 +20,21 @@ Not rendered: the PostHog Ingresses (ExternalName backends the router does not r
 {{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
 {{ include "drive.route" (dict "root" $ "name" (printf "admin%s" $sfx) "host" $host "path" $.Values.ingressAdmin.path "service" $backend) }}
 {{ include "drive.route" (dict "root" $ "name" (printf "static%s" $sfx) "host" $host "path" "/static" "service" $backend) }}
+{{- end }}
+{{- end }}
+{{- if include "drive.mediaProxy" . -}}
+{{- $proxy := include "drive.mediaProxy.fullname" . -}}
+{{- if .Values.ingressMedia.enabled -}}
+{{- range $i, $host := concat (list .Values.ingressMedia.host) .Values.ingressMedia.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "media%s" $sfx) "host" $host "path" "/media/" "service" $proxy) }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressMediaPreview.enabled -}}
+{{- range $i, $host := concat (list .Values.ingressMediaPreview.host) .Values.ingressMediaPreview.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "media-preview%s" $sfx) "host" $host "path" "/media/preview/" "service" $proxy) }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- if .Values.ingressMetrics.enabled -}}

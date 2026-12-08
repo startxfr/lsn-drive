@@ -1,5 +1,10 @@
 {{- if and .Values.ingressMediaPreview.enabled (not (include "drive.openshift" .)) -}}
 {{- $fullName := include "drive.fullname" . -}}
+{{- $proxy := include "drive.mediaProxy" . -}}
+{{- $mediaService := ternary (include "drive.mediaProxy.fullname" .) (printf "%s-media" $fullName) (not (empty $proxy)) -}}
+{{- $mediaPort := ternary 8080 .Values.serviceMedia.port (not (empty $proxy)) -}}
+{{- $mediaPath := ternary "/media/preview/" .Values.ingressMediaPreview.path (not (empty $proxy)) -}}
+{{- $mediaPathType := ternary "Prefix" "ImplementationSpecific" (not (empty $proxy)) -}}
 {{- if and .Values.ingressMediaPreview.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingressMediaPreview.annotations "kubernetes.io/ingress.class") }}
   {{- $_ := set .Values.ingressMediaPreview.annotations "kubernetes.io/ingress.class" .Values.ingressMediaPreview.className}}
@@ -19,7 +24,7 @@ metadata:
   labels:
     {{- include "drive.labels" . | nindent 4 }}
   annotations:
-    {{- include "drive.mediaIngressAnnotations" .Values.ingressMediaPreview | nindent 4 }}
+    {{- include "drive.mediaIngressAnnotations" (merge (dict "proxy" (include "drive.mediaProxy" .)) .Values.ingressMediaPreview) | nindent 4 }}
 spec:
   {{- if and .Values.ingressMediaPreview.className (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion) }}
   ingressClassName: {{ .Values.ingressMediaPreview.className }}
@@ -44,38 +49,38 @@ spec:
     - host: {{ .Values.ingressMediaPreview.host | quote }}
       http:
         paths:
-          - path: {{ .Values.ingressMediaPreview.path | quote }}
+          - path: {{ $mediaPath | quote }}
             {{- if semverCompare ">=1.18-0" $.Capabilities.KubeVersion.GitVersion }}
-            pathType: ImplementationSpecific
+            pathType: {{ $mediaPathType }}
             {{- end }}
             backend:
               {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
               service:
-                name: {{ $fullName }}-media
+                name: {{ $mediaService }}
                 port:
-                  number: {{ .Values.serviceMedia.port }}
+                  number: {{ $mediaPort }}
               {{- else }}
-              serviceName: {{ $fullName }}-media
-              servicePort: {{ .Values.serviceMedia.port }}
+              serviceName: {{ $mediaService }}
+              servicePort: {{ $mediaPort }}
             {{- end }}
     {{- end }}
     {{- range .Values.ingressMediaPreview.hosts }}
     - host: {{ . | quote }}
       http:
         paths:
-          - path: {{ $.Values.ingressMediaPreview.path | quote }}
+          - path: {{ $mediaPath | quote }}
             {{- if semverCompare ">=1.18-0" $.Capabilities.KubeVersion.GitVersion }}
-            pathType: ImplementationSpecific
+            pathType: {{ $mediaPathType }}
             {{- end }}
             backend:
               {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
               service:
-                name: {{ $fullName }}-media
+                name: {{ $mediaService }}
                 port:
-                  number: {{ .Values.serviceMedia.port }}
+                  number: {{ $mediaPort }}
               {{- else }}
-              serviceName: {{ $fullName }}-media
-              servicePort: {{ .Values.serviceMedia.port }}
+              serviceName: {{ $mediaService }}
+              servicePort: {{ $mediaPort }}
             {{- end }}
     {{- end }}
 {{- end }}

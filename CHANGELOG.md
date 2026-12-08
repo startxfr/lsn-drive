@@ -14,6 +14,7 @@ and this project adheres to
 - ✨(helm) add an `openshift` flag: Routes, restricted security context
 - ✨(helm) add placement, serviceAccountName and envFrom to every workload
 - ✨(helm) add an `oidc.preset` (keycloak, proconnect) for the backend
+- ✨(helm) serve `/media/` and its preview through an in-chart nginx proxy
 
 ### Fixed
 

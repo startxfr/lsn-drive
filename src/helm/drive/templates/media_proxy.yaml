@@ -1,0 +1,119 @@
+{{- /*
+The media proxy (ADR-0013 of lsn-startx-context, shared design with the Docs chart): `/media/` and `/media/preview/` go through nginx, which asks the backend
+whether the user may read the file (auth_request on mediaProxy.authPath, with the original URL in X-Original-URL), then reads it from the object storage
+with the S3 signature headers the backend returned. Nothing depends on an ingress controller. The nginx configuration is in _media_proxy.tpl.
+Rendered when `drive.mediaProxy` says so (a media ingress is on, and mediaProxy.enabled or openshift).
+*/ -}}
+{{- if include "drive.mediaProxy" . -}}
+{{- $fullName := include "drive.mediaProxy.fullname" . -}}
+{{- $component := "media-proxy" -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "drive.common.labels" (list . $component) | nindent 4 }}
+data:
+  nginx.conf: |
+    {{- include "drive.mediaProxy.nginxConf" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "drive.common.labels" (list . $component) | nindent 4 }}
+spec:
+  replicas: {{ .Values.mediaProxy.replicas }}
+  selector:
+    matchLabels:
+      {{- include "drive.common.selectorLabels" (list . $component) | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include "drive.mediaProxy.nginxConf" . | sha256sum }}
+        {{- with .Values.mediaProxy.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "drive.common.selectorLabels" (list . $component) | nindent 8 }}
+    spec:
+      {{- if .Values.mediaProxy.priorityClassName }}
+      priorityClassName: {{ .Values.mediaProxy.priorityClassName }}
+      {{- end }}
+      containers:
+        - name: nginx
+          image: "{{ .Values.mediaProxy.image.repository }}:{{ .Values.mediaProxy.image.tag }}"
+          imagePullPolicy: {{ .Values.mediaProxy.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - |
+              printf 'resolver %s valid=10s ipv6=off;\n' "$(awk '/^nameserver/ {print $2; exit}' /etc/resolv.conf)" > /tmp/resolver.conf
+              exec nginx -g 'daemon off;'
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /__lbheartbeat__
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /__lbheartbeat__
+              port: http
+          {{- with .Values.mediaProxy.securityContext }}
+          securityContext:
+            {{- include "drive.securityContext" (list $ .) | nindent 12 }}
+          {{- end }}
+          {{- with .Values.mediaProxy.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $fullName }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.mediaProxy.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.mediaProxy.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.mediaProxy.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.mediaProxy.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullName }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "drive.common.labels" (list . $component) | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  selector:
+    {{- include "drive.common.selectorLabels" (list . $component) | nindent 4 }}
+{{- end }}
