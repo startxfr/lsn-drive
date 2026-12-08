@@ -150,7 +150,7 @@ spec:
         {{- if .Values.backend.themeCustomization.enabled }}
         - name: theme-customization
           configMap:
-            name: drive-theme-customization
+            name: {{ include "drive.themeCustomization.fullname" . }}
         {{- end }}
 ---
 {{ if .Values.backend.pdb.enabled }}

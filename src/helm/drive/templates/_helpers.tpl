@@ -396,3 +396,11 @@ spec:
   {{- end }}
   wildcardPolicy: None
 {{- end }}
+
+{{/*
+Name of the theme customization ConfigMap, scoped to the release: two releases in one namespace no longer collide. For a release called `drive`
+(the usual one) it is still `drive-theme-customization`.
+*/}}
+{{- define "drive.themeCustomization.fullname" -}}
+{{- printf "%s-theme-customization" (include "drive.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}

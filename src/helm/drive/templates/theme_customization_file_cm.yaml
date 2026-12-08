@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: drive-theme-customization
+  name: {{ include "drive.themeCustomization.fullname" . }}
   namespace: {{ .Release.Namespace }}
 data:
   default.json: |

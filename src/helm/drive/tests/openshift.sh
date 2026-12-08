@@ -33,6 +33,11 @@ count "true: superuser job with credentials"   1 '^  name: d-drive-backend-creat
 count "true: no TLS Secret needed"             0 'secretName' --set openshift=true "${hosts[@]}"
 count "true: no PostHog Ingress"               0 '^kind: Ingress$' --set openshift=true --set posthog.ingress.enabled=true --set posthog.ingressAssets.enabled=true
 count "true: metrics Route with its address filter" 1 'ip_whitelist: 10.0.0.0/8' --set openshift=true --set ingressMetrics.enabled=true --set ingressMetrics.host=m.example.com --set route.metricsIpWhitelist=10.0.0.0/8
+# theme ConfigMap named after the release
+theme=(--set backend.themeCustomization.enabled=true --set-json 'backend.themeCustomization.file_content={"a":1}')
+count "theme: ConfigMap and mount use the release name" 2 'name: d-drive-theme-customization$' "${theme[@]}"
+got=$(helm template drive "$chart" "${theme[@]}" 2>/dev/null | grep -c 'name: drive-theme-customization$' || true)
+if [ "$got" = 2 ]; then ok "theme: release drive keeps the historical name"; else ko "theme: release drive keeps the historical name (got $got)"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
