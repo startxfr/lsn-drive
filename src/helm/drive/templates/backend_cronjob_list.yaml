@@ -23,6 +23,8 @@ items:
           template:
             metadata:
               name: {{ $fullName }}-{{ .name }}
+              labels:
+                {{- include "drive.common.selectorLabels" (list $ "backend-cronjob") | nindent 16 }}
             spec:
               {{- if $.Values.image.credentials }}
               imagePullSecrets:

@@ -464,6 +464,7 @@ backend:
           failureThreshold: 3
 
   ## @param backend.celeryBeat.replicas Amount of celery replicas
+  ## @param backend.celeryBeat.strategy.type Deployment strategy of celery beat. `Recreate` (the default) stops the old beat before the new one starts: with `RollingUpdate` two beats run at once during an upgrade, and the periodic tasks run twice
   ## @param backend.celeryBeat.enabled Enable or disable the celery beat deployment
   ## @param backend.celeryBeat.command Override the celery container command
   ## @param backend.celeryBeat.args Override the celery container args
@@ -477,6 +478,8 @@ backend:
   celeryBeat:
     enabled: true
     replicas: 1
+    strategy:
+      type: Recreate
     command: []
     args:
       [
