@@ -13,6 +13,7 @@ and this project adheres to
 - 🤖(agents) add AGENTS.md and AI skills
 - ✨(helm) add an `openshift` flag: Routes, restricted security context
 - ✨(helm) add placement, serviceAccountName and envFrom to every workload
+- ✨(helm) add an `oidc.preset` (keycloak, proconnect) for the backend
 
 ### Fixed
 

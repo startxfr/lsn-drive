@@ -66,6 +66,9 @@ items:
                     {{- if $envVars}}
                     {{- $envVars | indent 22 }}
                     {{- end }}
+                    {{- with include "drive.oidc.env" $ }}
+                    {{- . | nindent 22 }}
+                    {{- end }}
                   {{- with $.Values.backend.envFrom }}
                   envFrom:
                     {{- toYaml . | nindent 20 }}

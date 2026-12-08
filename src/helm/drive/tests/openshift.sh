@@ -82,6 +82,18 @@ set -- $verdict
 if [ "${3:-}" = "none" ] && [ "${1:-0}" -ge 8 ] && [ "${2:-0}" -ge 6 ]; then ok "jobs: none of $1 Job and CronJob pods matches one of $2 selectors, all are labelled"; else ko "jobs: $verdict"; fi
 # celery beat never runs twice
 count "beat: Recreate strategy by default"      1 '^    type: Recreate$' --show-only templates/backend_celery_beat.yaml
+# oidc preset, with the variable names of Drive
+oidc=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive --show-only templates/backend_deployment.yaml)
+count "oidc none: no OIDC variable"               0 'name: "OIDC_' --show-only templates/backend_deployment.yaml
+count "oidc keycloak: endpoints, scopes and user fields" 9 'name: "OIDC_(OP_[A-Z]+_ENDPOINT|RP_SCOPES|RP_SIGN_ALGO|USERINFO_[A-Z_]+)"' "${oidc[@]}"
+count "oidc keycloak: auth endpoint from the issuer" 1 'value: "https://kc.example.com/realms/drive/protocol/openid-connect/auth"' "${oidc[@]}"
+count "oidc keycloak: internalIssuer for token, userinfo, JWKS" 3 'value: "http://kc:8080/realms/drive/protocol/openid-connect/' "${oidc[@]}" --set oidc.internalIssuer=http://kc:8080/realms/drive
+count "oidc proconnect: acr_values"               1 'eidas1' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
+count "oidc: a backend envVar wins over the preset" 1 'name: "OIDC_RP_SCOPES"' "${oidc[@]}" --set backend.envVars.OIDC_RP_SCOPES=custom
+count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]}" --set oidc.existingSecret=app-oidc
+count "oidc: also in the workers, beat, jobs and cronjobs" 10 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive --set oidc.clientId=drive --set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c
+if helm template d "$chart" --set oidc.preset=keycloak >/dev/null 2>&1; then ko "oidc preset without issuer must fail"; else ok "oidc preset without issuer fails"; fi
+if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/null 2>&1; then ko "unknown oidc preset must fail"; else ok "unknown oidc preset fails"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

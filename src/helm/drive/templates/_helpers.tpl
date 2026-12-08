@@ -404,3 +404,62 @@ Name of the theme customization ConfigMap, scoped to the release: two releases i
 {{- define "drive.themeCustomization.fullname" -}}
 {{- printf "%s-theme-customization" (include "drive.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
+
+{{/*
+OIDC settings of the backend from `oidc.preset` (keycloak, proconnect, none): the endpoints derived from `oidc.issuer`, the scopes, the user
+fields and the client credentials. They are defaults: a variable the backend envVars already set is not rendered. `oidc.issuer` is the URL of the
+realm (keycloak) or of the provider (proconnect), as the browser reaches it. `oidc.internalIssuer` replaces it for the calls the backend makes
+itself (token, userinfo, JWKS) when the public address is not reachable or trusted from the pods. Nothing assumes who made the realm: the client id
+is a value (`oidc.clientId`) or a key of `oidc.existingSecret`, the client secret is a key of that Secret. Drive's own variable names
+(`OIDC_USERINFO_*`; `OIDC_USER_INFO` and `OIDC_STORE_CLAIMS` are left to the values).
+Requires top level scope
+*/}}
+{{- define "drive.oidc.env" -}}
+{{- $oidc := .Values.oidc | default dict -}}
+{{- $preset := $oidc.preset | default "none" -}}
+{{- if ne $preset "none" -}}
+{{- $issuer := required "oidc.issuer is required when oidc.preset is set" ($oidc.issuer | default "" | trimSuffix "/") -}}
+{{- $internal := ($oidc.internalIssuer | default $issuer) | trimSuffix "/" -}}
+{{- $keys := $oidc.secretKeys | default dict -}}
+{{- $defaults := dict "OIDC_RP_SIGN_ALGO" "RS256" -}}
+{{- if eq $preset "keycloak" -}}
+{{- $_ := set $defaults "OIDC_OP_AUTHORIZATION_ENDPOINT" (printf "%s/protocol/openid-connect/auth" $issuer) -}}
+{{- $_ := set $defaults "OIDC_OP_LOGOUT_ENDPOINT" (printf "%s/protocol/openid-connect/logout" $issuer) -}}
+{{- $_ := set $defaults "OIDC_OP_TOKEN_ENDPOINT" (printf "%s/protocol/openid-connect/token" $internal) -}}
+{{- $_ := set $defaults "OIDC_OP_USER_ENDPOINT" (printf "%s/protocol/openid-connect/userinfo" $internal) -}}
+{{- $_ := set $defaults "OIDC_OP_JWKS_ENDPOINT" (printf "%s/protocol/openid-connect/certs" $internal) -}}
+{{- $_ := set $defaults "OIDC_RP_SCOPES" "openid email profile" -}}
+{{- $_ := set $defaults "OIDC_USERINFO_FULLNAME_FIELDS" "given_name,family_name" -}}
+{{- $_ := set $defaults "OIDC_USERINFO_SHORTNAME_FIELD" "given_name" -}}
+{{- else if eq $preset "proconnect" -}}
+{{- $_ := set $defaults "OIDC_OP_AUTHORIZATION_ENDPOINT" (printf "%s/api/v2/authorize" $issuer) -}}
+{{- $_ := set $defaults "OIDC_OP_LOGOUT_ENDPOINT" (printf "%s/api/v2/session/end" $issuer) -}}
+{{- $_ := set $defaults "OIDC_OP_TOKEN_ENDPOINT" (printf "%s/api/v2/token" $internal) -}}
+{{- $_ := set $defaults "OIDC_OP_USER_ENDPOINT" (printf "%s/api/v2/userinfo" $internal) -}}
+{{- $_ := set $defaults "OIDC_OP_JWKS_ENDPOINT" (printf "%s/api/v2/jwks" $internal) -}}
+{{- $_ := set $defaults "OIDC_RP_SCOPES" "openid email given_name usual_name siret" -}}
+{{- $_ := set $defaults "OIDC_AUTH_REQUEST_EXTRA_PARAMS" "{\"acr_values\": \"eidas1\"}" -}}
+{{- $_ := set $defaults "OIDC_USERINFO_FULLNAME_FIELDS" "given_name,usual_name" -}}
+{{- $_ := set $defaults "OIDC_USERINFO_SHORTNAME_FIELD" "given_name" -}}
+{{- else -}}
+{{- fail (printf "oidc.preset must be keycloak, proconnect or none, not %q" $preset) -}}
+{{- end -}}
+{{- if $oidc.clientId -}}
+{{- $_ := set $defaults "OIDC_RP_CLIENT_ID" $oidc.clientId -}}
+{{- else if $oidc.existingSecret -}}
+{{- $_ := set $defaults "OIDC_RP_CLIENT_ID" (dict "secretKeyRef" (dict "name" $oidc.existingSecret "key" ($keys.clientId | default "clientId"))) -}}
+{{- end -}}
+{{- if $oidc.existingSecret -}}
+{{- $_ := set $defaults "OIDC_RP_CLIENT_SECRET" (dict "secretKeyRef" (dict "name" $oidc.existingSecret "key" ($keys.clientSecret | default "clientSecret"))) -}}
+{{- end -}}
+{{- $set := .Values.backend.envVars | default dict -}}
+{{- $django := (.Values.backend.django | default dict).envVars | default dict -}}
+{{- $missing := dict -}}
+{{- range $name, $value := $defaults -}}
+{{- if not (or (hasKey $set $name) (hasKey $django $name)) -}}
+{{- $_ := set $missing $name $value -}}
+{{- end -}}
+{{- end -}}
+{{- include "drive.env.transformDict" $missing -}}
+{{- end -}}
+{{- end }}

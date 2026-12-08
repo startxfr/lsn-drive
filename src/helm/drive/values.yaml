@@ -37,6 +37,23 @@ route:
   timeout: ""
   metricsIpWhitelist: ""
 
+## @param oidc.preset Default OIDC settings of the backend: `keycloak`, `proconnect` or `none`. They sit below `backend.envVars`: a variable set there wins
+## @param oidc.issuer URL of the realm (`keycloak`, e.g. https://keycloak.example.com/realms/drive) or of the provider (`proconnect`), as the browser reaches it. Required with a preset. Nothing assumes who made the realm
+## @param oidc.internalIssuer Same URL as the backend reaches it, for the token, userinfo and JWKS calls, when the public one is not reachable or trusted from the pods. Defaults to `oidc.issuer`
+## @param oidc.clientId Client id. Taken from `oidc.existingSecret` when empty
+## @param oidc.existingSecret Secret holding the client id and the client secret of this application
+## @param oidc.secretKeys.clientId Key of the client id in that Secret
+## @param oidc.secretKeys.clientSecret Key of the client secret in that Secret
+oidc:
+  preset: none
+  issuer: ""
+  internalIssuer: ""
+  clientId: ""
+  existingSecret: ""
+  secretKeys:
+    clientId: clientId
+    clientSecret: clientSecret
+
 ## @skip commonEnvVars
 commonEnvVars: &commonEnvVars
   <<: []
