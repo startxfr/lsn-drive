@@ -504,9 +504,11 @@ Requires a dict with "headers" (the securityHeaders map).
       add_header Content-Disposition $mediaContentDisposition;
 {{- end }}
 {{- if $h.contentSecurityPolicy }}
+      proxy_hide_header Content-Security-Policy;
       add_header Content-Security-Policy {{ $h.contentSecurityPolicy | quote }} always;
 {{- end }}
 {{- if $h.xContentTypeOptions }}
+      proxy_hide_header X-Content-Type-Options;
       add_header X-Content-Type-Options {{ $h.xContentTypeOptions | quote }} always;
 {{- end }}
 {{- end }}

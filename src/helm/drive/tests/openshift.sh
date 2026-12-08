@@ -89,6 +89,7 @@ count "media: both locations in the nginx configuration"  2 'location ~ \^/media
 count "media: Content-Disposition relayed on both"        2 'add_header Content-Disposition \$mediaContentDisposition;' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: CSP and nosniff on both"                    4 'add_header (Content-Security-Policy|X-Content-Type-Options) ' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: Routes /media/ and /media/preview/ to the proxy" 2 '^    name: d-drive-media-proxy$' --set openshift=true "${media[@]}" --show-only templates/routes.yaml
+count "media: the storage's own security headers are hidden, ours sent once" 4 'proxy_hide_header (Content-Security-Policy|X-Content-Type-Options);' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: no ExternalName Service with the proxy"     0 'type: ExternalName' --set openshift=true "${media[@]}"
 count "media: path-style key path"                       2 'rewrite \^ /bkt/\$key break;' --set openshift=true "${media[@]}" --show-only templates/media_proxy.yaml
 count "media: off by default, ingresses as before"        0 'media-proxy' --set openshift=false "${media[@]}"

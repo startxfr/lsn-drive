@@ -21,6 +21,7 @@ and this project adheres to
 - 🐛(helm) name the theme ConfigMap after the release
 - 🐛(helm) keep the pods of the jobs out of the backend Service
 - 🐛(helm) run celery beat with the Recreate strategy
+- 🐛(helm) send the media security headers once, hiding the storage's own
 - 📝(helm) fix the OIDC user field names of the example values
 - 🐛(frontend) remove leading dot from file extension in File type column
 - 🔒️(wopi) keep WOPI access tokens in their own cache namespace
