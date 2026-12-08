@@ -1,3 +1,7 @@
+{{- /* On OpenShift the users come from the identity provider: the job runs only when its credentials are given */ -}}
+{{- $envNames := keys (.Values.backend.envVars | default dict) -}}
+{{- $superuser := or (not (include "drive.openshift" .)) (and (has "DJANGO_SUPERUSER_EMAIL" $envNames) (has "DJANGO_SUPERUSER_PASSWORD" $envNames)) -}}
+{{- if and .Values.backend.createsuperuser.enabled $superuser -}}
 {{- $envVars := include "drive.common.env" (list . .Values.backend) -}}
 {{- $fullName := include "drive.backend.fullname" . -}}
 {{- $component := "backend-job-createsuperuser" -}}
@@ -49,9 +53,10 @@ spec:
             {{- if $envVars}}
             {{- $envVars | indent 12 }}
             {{- end }}
-          {{- with .Values.backend.securityContext }}
+          {{- $sc := include "drive.securityContext" (list $ $.Values.backend.securityContext) }}
+          {{- if $sc }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- $sc | nindent 12 }}
           {{- end }}
           {{- with .Values.backend.resources }}
           resources:
@@ -122,3 +127,4 @@ spec:
           emptyDir: {}
           {{- end }}
         {{- end }}
+{{- end }}

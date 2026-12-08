@@ -1,0 +1,32 @@
+{{- /*
+OpenShift: a Route in place of each Ingress (`openshift: true`, or `auto` on a cluster serving route.openshift.io/v1). The router terminates TLS
+(route.tls), needs no TLS Secret and ignores the nginx annotations, so nothing here depends on an ingress controller. Route paths are prefixes.
+Not rendered: the PostHog Ingresses (ExternalName backends the router does not route).
+*/ -}}
+{{- if include "drive.openshift" . -}}
+{{- $backend := include "drive.backend.fullname" . -}}
+{{- $frontend := include "drive.frontend.fullname" . -}}
+{{- if .Values.ingress.enabled -}}
+{{- range $i, $host := concat (list .Values.ingress.host) .Values.ingress.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "ui%s" $sfx) "host" $host "path" $.Values.ingress.path "service" $frontend) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "api%s" $sfx) "host" $host "path" "/api" "service" $backend) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "external-api%s" $sfx) "host" $host "path" "/external_api" "service" $backend) }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressAdmin.enabled -}}
+{{- range $i, $host := concat (list .Values.ingressAdmin.host) .Values.ingressAdmin.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "admin%s" $sfx) "host" $host "path" $.Values.ingressAdmin.path "service" $backend) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "static%s" $sfx) "host" $host "path" "/static" "service" $backend) }}
+{{- end }}
+{{- end }}
+{{- if .Values.ingressMetrics.enabled -}}
+{{- $annotations := dict }}
+{{- if $.Values.route.metricsIpWhitelist }}{{- $_ := set $annotations "haproxy.router.openshift.io/ip_whitelist" $.Values.route.metricsIpWhitelist }}{{- end }}
+{{- range $i, $host := concat (list .Values.ingressMetrics.host) .Values.ingressMetrics.hosts | compact | uniq }}
+{{- $sfx := ternary "" (printf "-h%d" $i) (eq $i 0) }}
+{{ include "drive.route" (dict "root" $ "name" (printf "metrics%s" $sfx) "host" $host "path" $.Values.ingressMetrics.path "service" $backend "annotations" $annotations) }}
+{{- end }}
+{{- end }}
+{{- end }}

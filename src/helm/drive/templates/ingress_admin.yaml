@@ -1,4 +1,4 @@
-{{- if .Values.ingressAdmin.enabled -}}
+{{- if and .Values.ingressAdmin.enabled (not (include "drive.openshift" .)) -}}
 {{- $fullName := include "drive.fullname" . -}}
 {{- if and .Values.ingressAdmin.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingressAdmin.annotations "kubernetes.io/ingress.class") }}

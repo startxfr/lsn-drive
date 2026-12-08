@@ -50,9 +50,10 @@ spec:
             {{- if $envVars}}
             {{- $envVars | indent 12 }}
             {{- end }}
-          {{- with .Values.frontend.securityContext }}
+          {{- $sc := include "drive.securityContext" (list $ $.Values.frontend.securityContext) }}
+          {{- if $sc }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- $sc | nindent 12 }}
           {{- end }}
           ports:
             - name: http

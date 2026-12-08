@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Checks the `openshift` flag of the chart with `helm template` only (no cluster, no plugin), same format as the Docs chart.
+# Usage: src/helm/drive/tests/openshift.sh        (needs helm 3 and python3 with PyYAML for the selector check)
+set -euo pipefail
+chart="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fail=0
+ok()  { printf 'ok   %s\n' "$1"; }
+ko()  { printf 'FAIL %s\n' "$1"; fail=1; }
+# count "<description>" "<expected count>" "<pattern>" <helm template args...>
+count() { local desc=$1 want=$2 pat=$3; shift 3
+  local got; got=$(helm template d "$chart" "$@" | grep -cE "$pat" || true)
+  if [ "$got" = "$want" ]; then ok "$desc"; else ko "$desc (want $want, got $got)"; fi; }
+hosts=(--set ingress.enabled=true --set ingress.host=h.example.com
+       --set ingressAdmin.enabled=true --set ingressAdmin.host=h.example.com)
+
+# openshift=false: what upstream always rendered
+count "false: Ingresses rendered"              2 '^kind: Ingress$' --set openshift=false "${hosts[@]}"
+count "false: no Route"                        0 '^kind: Route$'   --set openshift=false "${hosts[@]}"
+count "false: no securityContext by default"   0 'runAsNonRoot' --set openshift=false
+count "false: superuser job rendered"          1 '^  name: d-drive-backend-createsuperuser$' --set openshift=false
+count "false: superuser job can be disabled"   0 '^  name: d-drive-backend-createsuperuser$' --set openshift=false --set backend.createsuperuser.enabled=false
+count "false: a fixed UID is kept"            11 'runAsUser: 1000$' --set openshift=false --set backend.securityContext.runAsUser=1000 --set frontend.securityContext.runAsUser=1000
+# openshift=true
+count "true: no Ingress"                       0 '^kind: Ingress$' --set openshift=true "${hosts[@]}"
+count "true: Routes rendered"                  5 '^kind: Route$'   --set openshift=true "${hosts[@]}"
+count "true: restricted defaults, no UID"      0 'runAsUser|runAsGroup|fsGroup' --set openshift=true
+count "true: restricted defaults on every container" 10 'runAsNonRoot: true' --set openshift=true
+count "true: a fixed UID is not rendered"      0 'runAsUser|runAsGroup' --set openshift=true --set backend.securityContext.runAsUser=1000 --set backend.securityContext.runAsGroup=1000
+count "true: other settings of a given securityContext are kept" 9 'readOnlyRootFilesystem: true' --set openshift=true --set backend.securityContext.readOnlyRootFilesystem=true --set backend.securityContext.runAsUser=1000
+count "true: no superuser job without credentials" 0 'createsuperuser$' --set openshift=true
+count "true: superuser job with credentials"   1 '^  name: d-drive-backend-createsuperuser$' --set openshift=true \
+  --set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c --set backend.envVars.DJANGO_SUPERUSER_PASSWORD=x
+count "true: no TLS Secret needed"             0 'secretName' --set openshift=true "${hosts[@]}"
+count "true: no PostHog Ingress"               0 '^kind: Ingress$' --set openshift=true --set posthog.ingress.enabled=true --set posthog.ingressAssets.enabled=true
+count "true: metrics Route with its address filter" 1 'ip_whitelist: 10.0.0.0/8' --set openshift=true --set ingressMetrics.enabled=true --set ingressMetrics.host=m.example.com --set route.metricsIpWhitelist=10.0.0.0/8
+# auto follows the cluster
+count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
+count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
+if diff <(helm template d "$chart" --set openshift=false "${hosts[@]}") <(helm template d "$chart" "${hosts[@]}") >/dev/null; then
+  ok "auto without the Route API renders the same as false"; else ko "auto differs from false"; fi
+exit $fail

@@ -21,6 +21,22 @@ image:
 nameOverride: ""
 fullnameOverride: ""
 
+## @param openshift Run on OpenShift: `auto` (when the cluster serves `route.openshift.io/v1`), `true` or `false`. When on, the chart renders a Route in place of each Ingress, gives the pods a restricted security context when none is set (non-root, no privilege escalation, capabilities dropped, seccomp `RuntimeDefault`, and no fixed user ID: the SCC assigns it), does not render the PostHog Ingresses, and renders the superuser job only when its credentials are set. When off, the chart renders what it always did
+openshift: auto
+
+## @param route.tls.termination TLS termination of the Routes (`edge`, `reencrypt` or `passthrough`)
+## @param route.tls.insecureEdgeTerminationPolicy What the router does with plain HTTP (`Redirect`, `Allow` or `None`)
+## @param route.annotations Annotations added to every Route
+## @param route.timeout Router timeout of every Route, as `haproxy.router.openshift.io/timeout` (e.g. 60s). Unset: the router default
+## @param route.metricsIpWhitelist Source addresses allowed on the metrics Route (`haproxy.router.openshift.io/ip_whitelist`), space separated. Unset: no filter, the bearer token is the only lock. Prefer scraping in-cluster with a ServiceMonitor
+route:
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  annotations: {}
+  timeout: ""
+  metricsIpWhitelist: ""
+
 ## @skip commonEnvVars
 commonEnvVars: &commonEnvVars
   <<: []
@@ -318,9 +334,11 @@ backend:
       - "--no-input"
     restartPolicy: Never
 
+  ## @param backend.createsuperuser.enabled enable or not this job. With `openshift` it also needs DJANGO_SUPERUSER_EMAIL and DJANGO_SUPERUSER_PASSWORD in `backend.envVars`
   ## @param backend.createsuperuser.command backend migrate command
   ## @param backend.createsuperuser.restartPolicy backend migrate job restart policy
   createsuperuser:
+    enabled: true
     command:
       - "/bin/sh"
       - "-c"

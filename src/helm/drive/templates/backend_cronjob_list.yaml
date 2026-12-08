@@ -42,9 +42,10 @@ items:
                     {{- if $envVars}}
                     {{- $envVars | indent 22 }}
                     {{- end }}
-                  {{- with $.Values.backend.securityContext }}
+                  {{- $sc := include "drive.securityContext" (list $ $.Values.backend.securityContext) }}
+                  {{- if $sc }}
                   securityContext:
-                    {{- toYaml . | nindent 22 }}
+                    {{- $sc | nindent 22 }}
                   {{- end }}
                   {{- with $.Values.backend.resources }}
                   resources:

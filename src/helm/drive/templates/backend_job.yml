@@ -50,9 +50,10 @@ spec:
             {{- if $envVars}}
             {{- $envVars | indent 12 }}
             {{- end }}
-          {{- with .Values.backend.securityContext }}
+          {{- $sc := include "drive.securityContext" (list $ $.Values.backend.securityContext) }}
+          {{- if $sc }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- $sc | nindent 12 }}
           {{- end }}
           {{- with .Values.backend.resources }}
           resources:

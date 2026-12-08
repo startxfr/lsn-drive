@@ -321,3 +321,78 @@ A user-provided configuration-snippet annotation takes precedence over this defa
 {{- end -}}
 {{- toYaml $annotations -}}
 {{- end -}}
+
+{{/*
+"true" when the chart runs for OpenShift: `openshift: true`, or `auto` on a cluster serving the Route API.
+Usage: {{ if include "drive.openshift" . }}
+Requires top level scope
+*/}}
+{{- define "drive.openshift" -}}
+{{- $mode := toString (.Values.openshift | default "false") -}}
+{{- if eq $mode "true" -}}
+true
+{{- else if and (eq $mode "auto") (.Capabilities.APIVersions.Has "route.openshift.io/v1") -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+A security context as YAML, or nothing. On OpenShift the user and group IDs are left to the SCC (restricted-v2 assigns them and rejects fixed
+ones), so they are not rendered; a null security context then gets the restricted defaults. Elsewhere it is rendered as given.
+Usage: {{- $sc := include "drive.securityContext" (list $ .Values.backend.securityContext) }}
+*/}}
+{{- define "drive.securityContext" -}}
+{{- $root := index . 0 -}}
+{{- $context := index . 1 -}}
+{{- if include "drive.openshift" $root -}}
+{{- if $context -}}
+{{- toYaml (omit $context "runAsUser" "runAsGroup" "fsGroup" "supplementalGroups") -}}
+{{- else -}}
+{{- toYaml (dict "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL")) "runAsNonRoot" true "seccompProfile" (dict "type" "RuntimeDefault")) -}}
+{{- end -}}
+{{- else if $context -}}
+{{- toYaml $context -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+One OpenShift Route to a Service port named `http`.
+Requires a dict with "root", "name" (suffix of the Route name), "host" (may be empty), "path", "service" and optionally "annotations".
+*/}}
+{{- define "drive.route" -}}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ printf "%s-%s" (include "drive.fullname" .root) .name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .root.Release.Namespace | quote }}
+  labels:
+    {{- include "drive.labels" .root | nindent 4 }}
+  {{- $annotations := merge (dict) (.annotations | default dict) (.root.Values.route.annotations | default dict) }}
+  {{- if .root.Values.route.timeout }}
+  {{- $_ := set $annotations "haproxy.router.openshift.io/timeout" .root.Values.route.timeout }}
+  {{- end }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .host }}
+  host: {{ .host | quote }}
+  {{- end }}
+  path: {{ .path | quote }}
+  to:
+    kind: Service
+    name: {{ .service }}
+    weight: 100
+  port:
+    targetPort: http
+  {{- with .root.Values.route.tls }}
+  tls:
+    termination: {{ .termination }}
+    {{- if ne .termination "passthrough" }}
+    insecureEdgeTerminationPolicy: {{ .insecureEdgeTerminationPolicy }}
+    {{- end }}
+  {{- end }}
+  wildcardPolicy: None
+{{- end }}

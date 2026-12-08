@@ -11,6 +11,7 @@ and this project adheres to
 ### Added
 
 - 🤖(agents) add AGENTS.md and AI skills
+- ✨(helm) add an `openshift` flag: Routes, restricted security context
 
 ### Fixed
 
