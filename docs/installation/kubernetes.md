@@ -138,8 +138,8 @@ OIDC_RP_CLIENT_ID: drive
 OIDC_RP_CLIENT_SECRET: ThisIsAnExampleKeyForDevPurposeOnly
 OIDC_RP_SIGN_ALGO: RS256
 OIDC_RP_SCOPES: "openid email"
-OIDC_USER_FIELD_TO_SHORTNAME: "given_name"
-OIDC_USER_FIELDS_TO_FULLNAME: "given_name,usual_name"
+OIDC_USERINFO_SHORTNAME_FIELD: "given_name"
+OIDC_USERINFO_FULLNAME_FIELDS: "given_name,usual_name"
 ```
 
 ### Find redis server connection values
