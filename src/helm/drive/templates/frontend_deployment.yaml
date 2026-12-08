@@ -50,6 +50,10 @@ spec:
             {{- if $envVars}}
             {{- $envVars | indent 12 }}
             {{- end }}
+          {{- with $.Values.frontend.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- $sc := include "drive.securityContext" (list $ $.Values.frontend.securityContext) }}
           {{- if $sc }}
           securityContext:
@@ -102,6 +106,16 @@ spec:
       {{- with .Values.frontend.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.frontend.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $.Values.frontend.priorityClassName }}
+      priorityClassName: {{ $.Values.frontend.priorityClassName }}
+      {{- end }}
+      {{- with $.Values.frontend.serviceAccountName }}
+      serviceAccountName: {{ . }}
       {{- end }}
       volumes:
         {{- range $index, $value := .Values.mountFiles }}

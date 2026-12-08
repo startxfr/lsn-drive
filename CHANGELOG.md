@@ -12,6 +12,7 @@ and this project adheres to
 
 - 🤖(agents) add AGENTS.md and AI skills
 - ✨(helm) add an `openshift` flag: Routes, restricted security context
+- ✨(helm) add placement, serviceAccountName and envFrom to every workload
 
 ### Fixed
 

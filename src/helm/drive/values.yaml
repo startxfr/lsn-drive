@@ -549,6 +549,18 @@ backend:
   ## @param backend.affinity Affinity for the backend Pod
   affinity: {}
 
+  ## @param backend.topologySpreadConstraints Topology spread constraints for the backend Pod
+  topologySpreadConstraints: []
+
+  ## @param backend.priorityClassName Priority class for the backend Pod
+  priorityClassName: ""
+
+  ## @param backend.serviceAccountName Service account of the backend Pod, the default one when empty
+  serviceAccountName: ""
+
+  ## @param backend.envFrom Environment taken from Secrets or ConfigMaps ([{secretRef: {name: x}}, {configMapRef: {name: y}}])
+  envFrom: []
+
   ## @param backend.persistence Additional volumes to create and mount on the backend. Used for debugging purposes
   ## @extra backend.persistence.volume-name.size Size of the additional volume
   ## @extra backend.persistence.volume-name.type Type of the additional volume, persistentVolumeClaim or emptyDir
@@ -646,6 +658,18 @@ frontend:
 
   ## @param frontend.affinity Affinity for the frontend Pod
   affinity: {}
+
+  ## @param frontend.topologySpreadConstraints Topology spread constraints for the frontend Pod
+  topologySpreadConstraints: []
+
+  ## @param frontend.priorityClassName Priority class for the frontend Pod
+  priorityClassName: ""
+
+  ## @param frontend.serviceAccountName Service account of the frontend Pod, the default one when empty
+  serviceAccountName: ""
+
+  ## @param frontend.envFrom Environment taken from Secrets or ConfigMaps ([{secretRef: {name: x}}, {configMapRef: {name: y}}])
+  envFrom: []
 
   ## @param frontend.persistence Additional volumes to create and mount on the frontend. Used for debugging purposes
   ## @extra frontend.persistence.volume-name.size Size of the additional volume

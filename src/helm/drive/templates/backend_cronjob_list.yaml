@@ -29,6 +29,28 @@ items:
                 - name: {{ include "drive.secret.dockerconfigjson.name" (dict "fullname" (include "drive.fullname" .) "imageCredentials" $.Values.image.credentials) }}
               {{- end}}
               shareProcessNamespace: {{ $.Values.backend.shareProcessNamespace }}
+              {{- with $.Values.backend.serviceAccountName }}
+              serviceAccountName: {{ . }}
+              {{- end }}
+              {{- with $.Values.backend.nodeSelector }}
+              nodeSelector:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $.Values.backend.affinity }}
+              affinity:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $.Values.backend.tolerations }}
+              tolerations:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with $.Values.backend.topologySpreadConstraints }}
+              topologySpreadConstraints:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- if $.Values.backend.priorityClassName }}
+              priorityClassName: {{ $.Values.backend.priorityClassName }}
+              {{- end }}
               containers:
                 {{- with $.Values.backend.sidecars }}
                   {{- toYaml . | nindent 18 }}
@@ -42,6 +64,10 @@ items:
                     {{- if $envVars}}
                     {{- $envVars | indent 22 }}
                     {{- end }}
+                  {{- with $.Values.backend.envFrom }}
+                  envFrom:
+                    {{- toYaml . | nindent 20 }}
+                  {{- end }}
                   {{- $sc := include "drive.securityContext" (list $ $.Values.backend.securityContext) }}
                   {{- if $sc }}
                   securityContext:

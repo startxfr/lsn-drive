@@ -38,6 +38,20 @@ theme=(--set backend.themeCustomization.enabled=true --set-json 'backend.themeCu
 count "theme: ConfigMap and mount use the release name" 2 'name: d-drive-theme-customization$' "${theme[@]}"
 got=$(helm template drive "$chart" "${theme[@]}" 2>/dev/null | grep -c 'name: drive-theme-customization$' || true)
 if [ "$got" = 2 ]; then ok "theme: release drive keeps the historical name"; else ko "theme: release drive keeps the historical name (got $got)"; fi
+# placement, service account and envFrom: every pod spec of every Deployment, Job and CronJob carries them
+full=(--set backend.priorityClassName=high --set frontend.priorityClassName=high
+      --set backend.serviceAccountName=sa-b --set frontend.serviceAccountName=sa-f
+      --set-json 'backend.envFrom=[{"secretRef":{"name":"e-b"}}]' --set-json 'frontend.envFrom=[{"configMapRef":{"name":"e-f"}}]'
+      --set-json 'backend.topologySpreadConstraints=[{"maxSkew":1,"topologyKey":"zone","whenUnsatisfiable":"ScheduleAnyway"}]'
+      --set-json 'backend.job={"name":"j","command":["true"]}')
+pods=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -cE '^ +containers:$' || true)
+for want in 'priorityClassName: high' 'serviceAccountName: sa-[bf]' 'name: e-[bf]$'; do
+  got=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -cE "$want" || true)
+  if [ "$pods" -gt 8 ] && [ "$got" = "$pods" ]; then ok "placement: '$want' on all $pods pod specs"; else ko "placement: '$want' on $got of $pods pod specs"; fi
+done
+spread=$(helm template d "$chart" "${full[@]}" 2>/dev/null | grep -c 'topologyKey: zone' || true)
+back=$(( pods - 1 ))   # every pod spec but the frontend one
+if [ "$spread" = "$back" ]; then ok "placement: topologySpreadConstraints on the $back backend pod specs"; else ko "placement: topologySpreadConstraints $spread of $back"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
