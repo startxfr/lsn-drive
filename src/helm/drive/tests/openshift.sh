@@ -109,6 +109,10 @@ count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]
 count "oidc: also in the workers, beat, jobs and cronjobs" 10 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive --set oidc.clientId=drive --set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c
 if helm template d "$chart" --set oidc.preset=keycloak >/dev/null 2>&1; then ko "oidc preset without issuer must fail"; else ok "oidc preset without issuer fails"; fi
 if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/null 2>&1; then ko "unknown oidc preset must fail"; else ok "unknown oidc preset fails"; fi
+# gunicorn needs a writable HOME under an arbitrary UID
+count "home: HOME=/tmp for the backend with openshift"  1 'name: HOME$' --set openshift=true --show-only templates/backend_deployment.yaml
+count "home: nothing without openshift"                 0 'name: HOME$' --set openshift=false --show-only templates/backend_deployment.yaml
+count "home: an explicit HOME wins"                     1 'name: "?HOME"?$' --set openshift=true --set backend.envVars.HOME=/data --show-only templates/backend_deployment.yaml
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
