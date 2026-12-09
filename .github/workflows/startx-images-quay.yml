@@ -1,0 +1,73 @@
+# STARTX only (lsn-startx-context ADR-0015, ADR-0017, WP-0013 C2): publish the backend image of the fork's devel branch on
+# quay.io/startx_lsn/drive-backend. Only the backend is rebuilt, because the fork changes it (a configurable SESSION_ENGINE, for OIDC
+# back-channel logout); the frontend stays on the upstream image, ADR-0015 ("we republish an app image only when we have to rebuild it").
+# linux/amd64 only. The image is the `backend-production` target of the Dockerfile, as upstream publishes it. Never proposed upstream.
+name: STARTX image to Quay
+run-name: STARTX image to Quay
+
+on:
+  push:
+    branches: [devel]
+    paths:
+      - src/backend/**
+      - Dockerfile
+      - docker/**
+      - src/helm/drive/Chart.yaml
+      - .github/workflows/startx-images-quay.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: startx-image-quay
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'startxfr/lsn-drive'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Version
+        id: ver
+        run: |
+          # ADR-0017: <upstream version>-startx.<run number>, the run number only grows. The upstream version is the version of the chart,
+          # which follows the Drive release (the appVersion is `latest`).
+          base="$(yq -r .version src/helm/drive/Chart.yaml)"
+          echo "version=${base}-startx.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build the backend
+        run: |
+          docker build --target backend-production -f Dockerfile \
+            --build-arg DOCKER_USER=1001:127 \
+            --label "org.opencontainers.image.source=https://github.com/startxfr/lsn-drive" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${{ steps.ver.outputs.version }}" \
+            -t "drive-backend:${{ steps.ver.outputs.version }}" .
+
+      - name: Push to Quay
+        env:
+          QUAY_USERNAME: ${{ vars.QUAY_USERNAME }}
+          QUAY_NAMESPACE: ${{ vars.QUAY_NAMESPACE }}
+          QUAY_PASSWORD: ${{ secrets.QUAY_PASSWORD }}
+        run: |
+          ref="quay.io/${QUAY_NAMESPACE}/drive-backend:${{ steps.ver.outputs.version }}"
+          printf '%s' "$QUAY_PASSWORD" | docker login quay.io -u "$QUAY_USERNAME" --password-stdin
+          docker tag "drive-backend:${{ steps.ver.outputs.version }}" "$ref"
+          docker push "$ref" 2>&1 | tee push.log
+          digest="$(sed -n 's/^.*digest: \(sha256:[0-9a-f]*\).*$/\1/p' push.log | tail -1)"
+          [ -n "$digest" ] || { echo "no digest: the push did not complete" >&2; exit 1; }
+          {
+            echo "### Drive backend image published"
+            echo "- \`quay.io/${QUAY_NAMESPACE}/drive-backend:${{ steps.ver.outputs.version }}\`"
+            echo "- digest \`${digest}\`"
+            echo "- from \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker logout quay.io
