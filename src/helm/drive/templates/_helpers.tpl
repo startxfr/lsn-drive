@@ -519,3 +519,37 @@ Requires a dict with "headers" (the securityHeaders map).
       add_header X-Content-Type-Options {{ $h.xContentTypeOptions | quote }} always;
 {{- end }}
 {{- end }}
+
+{{/*
+Effective SESSION_ENGINE of the backend: a `backend.envVars` (or `backend.django.envVars`) entry wins, then the `keycloak` preset
+(`oidc.sessionEngine`), else empty (the application default). Requires top level scope
+*/}}
+{{- define "drive.sessions.engine" -}}
+{{- $oidc := .Values.oidc | default dict -}}
+{{- $set := .Values.backend.envVars | default dict -}}
+{{- $django := (.Values.backend.django | default dict).envVars | default dict -}}
+{{- if hasKey $set "SESSION_ENGINE" -}}
+{{- index $set "SESSION_ENGINE" -}}
+{{- else if hasKey $django "SESSION_ENGINE" -}}
+{{- index $django "SESSION_ENGINE" -}}
+{{- else if eq ($oidc.preset | default "none") "keycloak" -}}
+{{- $oidc.sessionEngine | default "django.contrib.sessions.backends.cached_db" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The `clearsessions` CronJob, as a YAML list of one entry for the CronJob template, when the sessions are kept in the database
+(`db` or `cached_db`): without it the session table only grows. Turn it off with `backend.clearSessions.enabled: false`.
+Requires top level scope
+*/}}
+{{- define "drive.sessions.cronjobs" -}}
+{{- $engine := include "drive.sessions.engine" . -}}
+{{- $c := .Values.backend.clearSessions | default dict -}}
+{{- $enabled := true -}}
+{{- if hasKey $c "enabled" -}}{{- $enabled = $c.enabled -}}{{- end -}}
+{{- if and $enabled (or (eq $engine "django.contrib.sessions.backends.db") (eq $engine "django.contrib.sessions.backends.cached_db")) -}}
+- name: clearsessions
+  schedule: {{ $c.schedule | default "17 3 * * *" | quote }}
+  command: ["python", "manage.py", "clearsessions"]
+{{- end -}}
+{{- end }}

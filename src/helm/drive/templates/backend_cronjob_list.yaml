@@ -1,11 +1,12 @@
-{{- if .Values.backend.cronjobs -}}
+{{- $jobs := concat (.Values.backend.cronjobs | default list) (include "drive.sessions.cronjobs" . | fromYamlArray) -}}
+{{- if $jobs -}}
 {{- $envVars := include "drive.common.env" (list . .Values.backend) -}}
 {{- $fullName := include "drive.backend.fullname" . -}}
 {{- $component := "backend-cronjob-list" -}}
 apiVersion: batch/v1
 kind: CronJobList
 items:
-{{- range .Values.backend.cronjobs }}
+{{- range $jobs }}
   - apiVersion: batch/v1
     kind: CronJob
     metadata:

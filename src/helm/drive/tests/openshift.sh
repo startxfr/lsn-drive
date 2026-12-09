@@ -116,10 +116,22 @@ count "sso keycloak: the winning engine is the envVar" 1 'value: "my.Engine"' "$
 count "sso keycloak: a backend envVar wins on silent login" 1 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}" --set backend.envVars.FRONTEND_SILENT_LOGIN_ENABLED=False
 count "sso proconnect: neither setting"               0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
 count "sso none: neither setting"                     0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --show-only templates/backend_deployment.yaml
+# the clearsessions CronJob (WP-0013 C4): only when the sessions are in the database (the four default cronjobs of the chart stay)
+cs=(--show-only templates/backend_cronjob_list.yaml)
+kc=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive)
+count "clearsessions: a CronJob with the keycloak preset"   5 '^    kind: CronJob$' "${kc[@]}" "${cs[@]}"
+count "clearsessions: it runs manage.py clearsessions"      1 '^ +- clearsessions$' "${kc[@]}" "${cs[@]}"
+count "clearsessions: default schedule"                     1 'schedule: "17 3 \* \* \*"' "${kc[@]}" "${cs[@]}"
+count "clearsessions: schedule value"                       1 'schedule: "5 1 \* \* \*"' "${kc[@]}" "${cs[@]}" --set backend.clearSessions.schedule="5 1 * * *"
+count "clearsessions: none with cache sessions"             0 '^ +- clearsessions$' "${kc[@]}" --set oidc.sessionEngine=core.authentication.sessions
+count "clearsessions: none when turned off"                 0 '^ +- clearsessions$' "${kc[@]}" --set backend.clearSessions.enabled=false
+count "clearsessions: none without the preset"              0 '^ +- clearsessions$'
+count "clearsessions: an envVar engine in the database"     1 '^ +- clearsessions$' --set backend.envVars.SESSION_ENGINE=django.contrib.sessions.backends.db "${cs[@]}"
+count "clearsessions: an envVar engine in the cache wins over the preset" 0 '^ +- clearsessions$' "${kc[@]}" --set backend.envVars.SESSION_ENGINE=core.authentication.sessions
 count "oidc proconnect: acr_values"               1 'eidas1' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
 count "oidc: a backend envVar wins over the preset" 1 'name: "OIDC_RP_SCOPES"' "${oidc[@]}" --set backend.envVars.OIDC_RP_SCOPES=custom
 count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]}" --set oidc.existingSecret=app-oidc
-count "oidc: also in the workers, beat, jobs and cronjobs" 10 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive --set oidc.clientId=drive --set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c
+count "oidc: also in the workers, beat, jobs and cronjobs (and the clearsessions CronJob of the keycloak preset)" 11 'name: "OIDC_RP_CLIENT_ID"' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive --set oidc.clientId=drive --set backend.envVars.DJANGO_SUPERUSER_EMAIL=a@b.c
 if helm template d "$chart" --set oidc.preset=keycloak >/dev/null 2>&1; then ko "oidc preset without issuer must fail"; else ok "oidc preset without issuer fails"; fi
 if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/null 2>&1; then ko "unknown oidc preset must fail"; else ok "unknown oidc preset fails"; fi
 # gunicorn needs a writable HOME under an arbitrary UID
