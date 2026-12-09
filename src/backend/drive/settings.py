@@ -1377,7 +1377,15 @@ class Base(Configuration):
     )
 
     # Session
-    SESSION_ENGINE = "core.authentication.sessions"
+    # The default store keeps the sessions in Redis and never logs a user out when Redis fails.
+    # Use "django.contrib.sessions.backends.cached_db" (Redis in front of the database, which
+    # falls back to the database when Redis fails) to support OIDC back-channel logout: it
+    # needs database-backed sessions to find and end a session.
+    SESSION_ENGINE = values.Value(
+        "core.authentication.sessions",
+        environ_name="SESSION_ENGINE",
+        environ_prefix=None,
+    )
     SESSION_CACHE_ALIAS = "session"
     SESSION_COOKIE_AGE = 60 * 60 * 12
 
