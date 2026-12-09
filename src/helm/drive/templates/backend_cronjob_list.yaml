@@ -119,6 +119,9 @@ items:
                   {{- if .existingClaim }}
                   persistentVolumeClaim:
                     claimName: {{ .existingClaim }}
+                  {{- else if .secret }}
+                  secret:
+                    {{- toYaml .secret | nindent 20 }}
                   {{- else if .hostPath }}
                   hostPath:
                     {{ toYaml .hostPath | nindent 22 }}

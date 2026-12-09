@@ -114,6 +114,28 @@ if helm template d "$chart" --set oidc.preset=nope --set oidc.issuer=x >/dev/nul
 count "home: HOME=/tmp for the backend with openshift"  1 'name: HOME$' --set openshift=true --show-only templates/backend_deployment.yaml
 count "home: nothing without openshift"                 0 'name: HOME$' --set openshift=false --show-only templates/backend_deployment.yaml
 count "home: an explicit HOME wins"                     1 'name: "?HOME"?$' --set openshift=true --set backend.envVars.HOME=/data --show-only templates/backend_deployment.yaml
+# a `secret` extra volume reaches every pod spec that mounts the extra volumes (it fell into the final `emptyDir: {}` in all of them)
+verdict=$(helm template d "$chart" "${job_values[@]}" \
+  --set-json 'backend.extraVolumes=[{"name":"ca","secret":{"secretName":"my-ca"}}]' \
+  --set-json 'frontend.extraVolumes=[{"name":"ca","secret":{"secretName":"my-ca"}}]' \
+  --set-json 'backend.cronjobs=[{"name":"c","schedule":"0 0 * * *","command":["true"]}]' 2>/dev/null | python3 -c '
+import sys, yaml
+bad, seen = [], 0
+def pods(d):
+    if d.get("kind") in ("Deployment", "Job"): yield d["metadata"]["name"], d["spec"]["template"]["spec"]
+    if d.get("kind") == "CronJob": yield d["metadata"]["name"], d["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    if d.get("kind") == "CronJobList":
+        for i in d["items"]: yield from pods(i)
+for d in yaml.safe_load_all(sys.stdin):
+    for name, spec in pods(d or {}):
+        for v in spec.get("volumes") or []:
+            if v["name"] == "ca":
+                seen += 1
+                if v.get("secret", {}).get("secretName") != "my-ca": bad.append(name)
+print(seen, "; ".join(bad) or "none")
+' 2>&1)
+set -- $verdict
+if [ "${2:-}" = "none" ] && [ "${1:-0}" -ge 9 ]; then ok "volumes: a secret extra volume is a secret in all $1 pod specs"; else ko "volumes: $verdict"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
