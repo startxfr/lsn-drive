@@ -439,6 +439,13 @@ Requires top level scope
 {{- $_ := set $defaults "OIDC_RP_SCOPES" "openid email profile" -}}
 {{- $_ := set $defaults "OIDC_USERINFO_FULLNAME_FIELDS" "given_name,family_name" -}}
 {{- $_ := set $defaults "OIDC_USERINFO_SHORTNAME_FIELD" "given_name" -}}
+{{- /* Single sign-on and global logout inside a Suite (ADR-0022): silent login, and database sessions for the back-channel logout. */ -}}
+{{- $silent := true -}}
+{{- if hasKey $oidc "silentLogin" -}}{{- $silent = $oidc.silentLogin -}}{{- end -}}
+{{- if $silent -}}
+{{- $_ := set $defaults "FRONTEND_SILENT_LOGIN_ENABLED" "True" -}}
+{{- end -}}
+{{- $_ := set $defaults "SESSION_ENGINE" ($oidc.sessionEngine | default "django.contrib.sessions.backends.cached_db") -}}
 {{- else if eq $preset "proconnect" -}}
 {{- $_ := set $defaults "OIDC_OP_AUTHORIZATION_ENDPOINT" (printf "%s/api/v2/authorize" $issuer) -}}
 {{- $_ := set $defaults "OIDC_OP_LOGOUT_ENDPOINT" (printf "%s/api/v2/session/end" $issuer) -}}

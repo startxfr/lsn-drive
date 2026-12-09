@@ -104,6 +104,18 @@ count "oidc none: no OIDC variable"               0 'name: "OIDC_' --show-only t
 count "oidc keycloak: endpoints, scopes and user fields" 9 'name: "OIDC_(OP_[A-Z]+_ENDPOINT|RP_SCOPES|RP_SIGN_ALGO|USERINFO_[A-Z_]+)"' "${oidc[@]}"
 count "oidc keycloak: auth endpoint from the issuer" 1 'value: "https://kc.example.com/realms/drive/protocol/openid-connect/auth"' "${oidc[@]}"
 count "oidc keycloak: internalIssuer for token, userinfo, JWKS" 3 'value: "http://kc:8080/realms/drive/protocol/openid-connect/' "${oidc[@]}" --set oidc.internalIssuer=http://kc:8080/realms/drive
+# single sign-on and global logout (ADR-0022): silent login and database sessions with the keycloak preset
+count "sso keycloak: silent login on"                 1 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}"
+count "sso keycloak: silent login value is True"      1 'value: "True"' "${oidc[@]}"
+count "sso keycloak: database sessions"               1 'value: "django.contrib.sessions.backends.cached_db"' "${oidc[@]}"
+count "sso keycloak: silentLogin=false renders nothing" 0 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}" --set oidc.silentLogin=false
+count "sso keycloak: silentLogin=false keeps the sessions" 1 'name: "SESSION_ENGINE"' "${oidc[@]}" --set oidc.silentLogin=false
+count "sso keycloak: sessionEngine value replaces the default" 1 'value: "core.authentication.sessions"' "${oidc[@]}" --set oidc.sessionEngine=core.authentication.sessions
+count "sso keycloak: a backend envVar wins on the engine" 1 'name: "SESSION_ENGINE"' "${oidc[@]}" --set backend.envVars.SESSION_ENGINE=my.Engine
+count "sso keycloak: the winning engine is the envVar" 1 'value: "my.Engine"' "${oidc[@]}" --set backend.envVars.SESSION_ENGINE=my.Engine
+count "sso keycloak: a backend envVar wins on silent login" 1 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}" --set backend.envVars.FRONTEND_SILENT_LOGIN_ENABLED=False
+count "sso proconnect: neither setting"               0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
+count "sso none: neither setting"                     0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --show-only templates/backend_deployment.yaml
 count "oidc proconnect: acr_values"               1 'eidas1' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
 count "oidc: a backend envVar wins over the preset" 1 'name: "OIDC_RP_SCOPES"' "${oidc[@]}" --set backend.envVars.OIDC_RP_SCOPES=custom
 count "oidc: client credentials from the Secret"  2 'name: app-oidc$' "${oidc[@]}" --set oidc.existingSecret=app-oidc

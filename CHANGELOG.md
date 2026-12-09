@@ -14,6 +14,7 @@ and this project adheres to
 - ✨(helm) add an `openshift` flag: Routes, restricted security context
 - ✨(helm) add placement, serviceAccountName and envFrom to every workload
 - ✨(helm) add an `oidc.preset` (keycloak, proconnect) for the backend
+- ✨(helm) turn on silent login and database sessions with the `keycloak` preset (`oidc.silentLogin`, `oidc.sessionEngine`), for single sign-on and OIDC back-channel logout inside a Suite
 - ✨(helm) serve `/media/` and its preview through an in-chart nginx proxy
 
 ### Fixed
