@@ -53,6 +53,9 @@ spec:
             {{- with include "drive.oidc.env" $ }}
             {{- . | nindent 12 }}
             {{- end }}
+            {{- with include "drive.malware.env" $ }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- /* gunicorn writes its control socket under $HOME: with an arbitrary UID HOME is / and read-only */ -}}
             {{- if and (include "drive.openshift" $) (not (hasKey ($.Values.backend.envVars | default dict) "HOME")) }}
             - name: HOME

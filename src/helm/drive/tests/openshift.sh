@@ -185,6 +185,46 @@ if [ "$n" -ge 5 ] && [ "$n" = "$u" ] && [ "$longest" -le 52 ]; then ok "cronjob 
 else ko "cronjob names: $n names, $u unique, longest $longest"; fi
 if cronnames drive "${cronargs[@]}" | grep -qx 'drive-backend-reschedule-processing-malware-analysis'; then ok "cronjob names: a name of exactly 52 characters is kept (drive-backend-reschedule-processing-malware-analysis)"
 else ko "cronjob names: drive-backend-reschedule-processing-malware-analysis is not rendered as it is with the release drive"; fi
+# malware detection through a file-scanner: off by default (the Dummy backend of the app); when on, the settings and the key come from ONE Secret and one JSON variable refers to them by `$(VAR)`
+fs=(--set malwareDetection.fileScanner.enabled=true --set malwareDetection.fileScanner.existingSecret=drive-apps --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive)
+count "malware: nothing by default (the Dummy backend stays)"        0 'MALWARE_DETECTION' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive
+if out=$(helm template d "$chart" --set malwareDetection.fileScanner.enabled=true 2>&1); then ko "malware: the Secret is required (rendered)"; elif grep -q "malwareDetection.fileScanner.existingSecret is required" <<<"$out"; then ok "malware: the Secret is required when it is on"; else ko "malware: the Secret ($out)"; fi
+oidcpods=$(helm template d "$chart" "${fs[@]}" | grep -c 'name: "OIDC_OP_URL"')
+count "malware: the same pods get it as the OIDC settings"             "$oidcpods" 'name: "MALWARE_DETECTION_PARAMETERS"' "${fs[@]}"
+count "malware: the backend is the FileScannerBackend"                  "$oidcpods" 'value: "lasuite.malware_detection.backends.filescanner.FileScannerBackend"' "${fs[@]}"
+count "malware: the reschedule delay is short (0.25 day)"               "$oidcpods" 'value: "0.25"' "${fs[@]}"
+count "malware: a backend of backend.envVars wins"                      0 'FileScannerBackend' "${fs[@]}" --set backend.envVars.MALWARE_DETECTION_BACKEND=lasuite.malware_detection.backends.dummy.DummyBackend
+count "malware: a plain value replaces the Secret key (URL, issuer, webhook)" 3 'value: "(http://fs.ns.svc|drive|http://drive-backend.ns.svc)"' "${fs[@]}" --set malwareDetection.fileScanner.baseUrl=http://fs.ns.svc --set malwareDetection.fileScanner.jwtIssuer=drive --set malwareDetection.fileScanner.webhookBaseUrl=http://drive-backend.ns.svc --show-only templates/backend_deployment.yaml
+if python3 - "$chart" "${fs[@]}" <<'PYEOF'
+import json, subprocess, sys, yaml
+args = ["helm", "template", "d", sys.argv[1]] + sys.argv[2:]
+docs = [d for d in yaml.safe_load_all(subprocess.check_output(args, text=True)) if d]
+def pods(d):
+    if d["kind"] == "CronJobList":
+        for i in d["items"]: yield i["metadata"]["name"], i["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    elif d["kind"] in ("Deployment", "Job"): yield d["metadata"]["name"], d["spec"]["template"]["spec"]
+want = {"URL": "fileScannerURL", "ISSUER": "fileScannerIssuer", "WEBHOOK_URL": "fileScannerWebhookURL", "PRIVATE_KEY": "fileScannerPrivateKey"}
+seen, errs = 0, []
+for d in docs:
+    for name, spec in pods(d):
+        for c in (spec.get("containers") or []):
+            env = c.get("env") or []
+            names = [e["name"] for e in env]
+            if "MALWARE_DETECTION_PARAMETERS" not in names: continue
+            seen += 1
+            par = names.index("MALWARE_DETECTION_PARAMETERS")
+            for k, key in want.items():
+                var = "MALWARE_DETECTION_FILESCANNER_" + k
+                if var not in names or names.index(var) > par: errs.append(name + ": " + var + " missing or after the JSON"); continue
+                if env[names.index(var)].get("valueFrom", {}).get("secretKeyRef") != {"name": "drive-apps", "key": key}: errs.append(name + ": " + var + " is not the Secret key")
+            p = json.loads(env[par]["value"])
+            for field, var in (("base_url", "URL"), ("jwt_issuer", "ISSUER"), ("jwt_private_key", "PRIVATE_KEY")):
+                if p[field] != "$(MALWARE_DETECTION_FILESCANNER_%s)" % var: errs.append(name + ": " + field + " not by reference")
+            if p["webhook_base_url"] != "$(MALWARE_DETECTION_FILESCANNER_WEBHOOK_URL)/api/v1.0/webhooks/malware": errs.append(name + ": webhook_base_url")
+            if p["callback_path"] != "core.malware_detection.malware_detection_callback": errs.append(name + ": callback_path")
+if seen < 8 or errs: print(seen, "; ".join(errs)); sys.exit(1)
+PYEOF
+then ok "malware: every setting is read from the Secret before the JSON that uses it, and no key is a value"; else ko "malware: settings, references and order"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"

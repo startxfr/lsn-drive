@@ -130,6 +130,24 @@
 | `mediaProxy.topologySpreadConstraints`                                              | Topology spread constraints of the proxy Pods                                                                                                                          |
 | `mediaProxy.priorityClassName`                                                      | Priority class of the proxy Pods                                                                                                                                       |
 
+### Malware detection
+
+| Name                                                                                | Description |
+| ----------------------------------------------------------------------------------- | ----------- |
+| `malwareDetection.fileScanner.enabled`                                              | Scan the uploads with a file-scanner. Needs the public key of this app in the scanner's `JWT_ISSUER_KEYS` and the scanner's own signing key for its callbacks |
+| `malwareDetection.fileScanner.existingSecret`                                       | Secret with the settings of the scanner and the Ed25519 private key of this app (base64url seed). Required when enabled |
+| `malwareDetection.fileScanner.secretKeys.url`                                       | Key of the scanner URL, such as `http://file-scanner.lasuite.svc` |
+| `malwareDetection.fileScanner.secretKeys.issuer`                                    | Key of the name of this app in the scanner's `JWT_ISSUER_KEYS` (`drive`) |
+| `malwareDetection.fileScanner.secretKeys.webhookUrl`                                | Key of the origin of this app as the scanner reaches it, such as `http://drive-backend.lasuite.svc` (the chart adds `/api/v1.0/webhooks/malware`) |
+| `malwareDetection.fileScanner.secretKeys.privateKey`                                | Key of the private key of this app |
+| `malwareDetection.fileScanner.baseUrl`                                              | The scanner URL as a plain value, instead of the Secret key |
+| `malwareDetection.fileScanner.jwtIssuer`                                            | The issuer name as a plain value, instead of the Secret key |
+| `malwareDetection.fileScanner.webhookBaseUrl`                                       | The webhook origin as a plain value, instead of the Secret key |
+| `malwareDetection.fileScanner.jwtAudience`                                          | Audience of the scanner (`JWT_AUDIENCE`) |
+| `malwareDetection.fileScanner.webhookIssuer`                                        | Issuer of the scanner's callbacks (`JWT_ISSUER` of the scanner) |
+| `malwareDetection.fileScanner.rescheduleProcessingAnalysisDays`                     | Days before a stuck analysis is submitted again (a lost callback is only recovered that way); the app default is 3 |
+| `malwareDetection.fileScanner.parameters`                                           | More parameters of the backend (`max_processing_files`, `submit_timeout`, ...): strings and numbers only, the app reads the JSON as a Python literal |
+
 ### backend
 
 | Name                                                      | Description                                                                        | Value                                                                                                                         |

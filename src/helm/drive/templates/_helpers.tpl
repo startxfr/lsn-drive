@@ -482,6 +482,42 @@ Requires top level scope
 {{- end }}
 
 {{/*
+Environment of the malware detection through a file-scanner (suitenumerique/file-scanner), only when `malwareDetection.fileScanner.enabled`. Without it the Django default stays (the Dummy backend, every file is safe).
+`MALWARE_DETECTION_PARAMETERS` is ONE JSON variable that holds the private key of the app, so the key is never a chart value: earlier variables read the settings from a Secret
+(`malwareDetection.fileScanner.existingSecret`) and the JSON refers to them as `$(MALWARE_DETECTION_FILESCANNER_...)`, which Kubernetes expands because those variables come first (the dict is rendered in key order, F before P).
+The private key is always read from the Secret. The scanner URL, the issuer and the webhook origin come from the Secret too, unless `baseUrl`, `jwtIssuer` or `webhookBaseUrl` gives a plain value.
+A variable already given in `backend.envVars` or `backend.django.envVars` wins.
+Requires top level scope
+*/}}
+{{- define "drive.malware.env" -}}
+{{- $fs := ((.Values.malwareDetection | default dict).fileScanner | default dict) -}}
+{{- if $fs.enabled -}}
+{{- $secret := required "malwareDetection.fileScanner.existingSecret is required when the file-scanner is enabled" $fs.existingSecret -}}
+{{- $keys := $fs.secretKeys | default dict -}}
+{{- $ref := dict -}}
+{{- /* a setting is a plain value when the chart is given one, else a reference to its key of the Secret */ -}}
+{{- $defaults := dict -}}
+{{- range $setting := list (list "URL" $fs.baseUrl ($keys.url | default "fileScannerURL")) (list "ISSUER" $fs.jwtIssuer ($keys.issuer | default "fileScannerIssuer")) (list "WEBHOOK_URL" $fs.webhookBaseUrl ($keys.webhookUrl | default "fileScannerWebhookURL")) (list "PRIVATE_KEY" "" ($keys.privateKey | default "fileScannerPrivateKey")) -}}
+{{- $_ := set $defaults (printf "MALWARE_DETECTION_FILESCANNER_%s" (index $setting 0)) (ternary (index $setting 1) (dict "secretKeyRef" (dict "name" $secret "key" (index $setting 2))) (ne (index $setting 1) "")) -}}
+{{- end -}}
+{{- $params := dict "callback_path" "core.malware_detection.malware_detection_callback" "base_url" "$(MALWARE_DETECTION_FILESCANNER_URL)" "jwt_private_key" "$(MALWARE_DETECTION_FILESCANNER_PRIVATE_KEY)" "jwt_issuer" "$(MALWARE_DETECTION_FILESCANNER_ISSUER)" "jwt_audience" ($fs.jwtAudience | default "file-scanner") "webhook_issuer" ($fs.webhookIssuer | default "file-scanner") "webhook_base_url" "$(MALWARE_DETECTION_FILESCANNER_WEBHOOK_URL)/api/v1.0/webhooks/malware" -}}
+{{- $params = merge $params ($fs.parameters | default dict) -}}
+{{- $_ := set $defaults "MALWARE_DETECTION_BACKEND" "lasuite.malware_detection.backends.filescanner.FileScannerBackend" -}}
+{{- $_ := set $defaults "MALWARE_DETECTION_PARAMETERS" ($params | toJson) -}}
+{{- $_ := set $defaults "MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS" ($fs.rescheduleProcessingAnalysisDays | default 0.25 | toString) -}}
+{{- $set := .Values.backend.envVars | default dict -}}
+{{- $django := (.Values.backend.django | default dict).envVars | default dict -}}
+{{- $missing := dict -}}
+{{- range $name, $value := $defaults -}}
+{{- if not (or (hasKey $set $name) (hasKey $django $name)) -}}
+{{- $_ := set $missing $name $value -}}
+{{- end -}}
+{{- end -}}
+{{- include "drive.env.transformDict" $missing -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 "true" when `/media/` and `/media/preview/` are served by the media proxy of the chart: one of the media ingresses is on, and `mediaProxy.enabled`
 is true, or unset while running for OpenShift.
 Requires top level scope

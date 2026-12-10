@@ -58,6 +58,39 @@ oidc:
     clientId: clientId
     clientSecret: clientSecret
 
+## @section Malware detection
+## The malware backend is the Dummy one of the app (every file is safe) until `malwareDetection.fileScanner.enabled`. With it on, the app submits to a file-scanner (suitenumerique/file-scanner) and receives the
+## verdict on `/api/v1.0/webhooks/malware/`. The settings are read from ONE Secret (`existingSecret`), by default with the keys below, so that no key sits in a value and `lsn-operator` can write the Secret itself.
+## @param malwareDetection.fileScanner.enabled Scan the uploads with a file-scanner. Needs the public key of this app in the scanner's `JWT_ISSUER_KEYS` and the scanner's own signing key for its callbacks
+## @param malwareDetection.fileScanner.existingSecret Secret with the settings of the scanner and the Ed25519 private key of this app (base64url seed). Required when enabled
+## @param malwareDetection.fileScanner.secretKeys.url Key of the scanner URL, such as `http://file-scanner.lasuite.svc`
+## @param malwareDetection.fileScanner.secretKeys.issuer Key of the name of this app in the scanner's `JWT_ISSUER_KEYS` (`drive`)
+## @param malwareDetection.fileScanner.secretKeys.webhookUrl Key of the origin of this app as the scanner reaches it, such as `http://drive-backend.lasuite.svc` (the chart adds `/api/v1.0/webhooks/malware`)
+## @param malwareDetection.fileScanner.secretKeys.privateKey Key of the private key of this app
+## @param malwareDetection.fileScanner.baseUrl The scanner URL as a plain value, instead of the Secret key
+## @param malwareDetection.fileScanner.jwtIssuer The issuer name as a plain value, instead of the Secret key
+## @param malwareDetection.fileScanner.webhookBaseUrl The webhook origin as a plain value, instead of the Secret key
+## @param malwareDetection.fileScanner.jwtAudience Audience of the scanner (`JWT_AUDIENCE`)
+## @param malwareDetection.fileScanner.webhookIssuer Issuer of the scanner's callbacks (`JWT_ISSUER` of the scanner)
+## @param malwareDetection.fileScanner.rescheduleProcessingAnalysisDays Days before a stuck analysis is submitted again (a lost callback is only recovered that way); the app default is 3
+## @param malwareDetection.fileScanner.parameters More parameters of the backend (`max_processing_files`, `submit_timeout`, ...): strings and numbers only, the app reads the JSON as a Python literal
+malwareDetection:
+  fileScanner:
+    enabled: false
+    existingSecret: ""
+    secretKeys:
+      url: fileScannerURL
+      issuer: fileScannerIssuer
+      webhookUrl: fileScannerWebhookURL
+      privateKey: fileScannerPrivateKey
+    baseUrl: ""
+    jwtIssuer: ""
+    webhookBaseUrl: ""
+    jwtAudience: file-scanner
+    webhookIssuer: file-scanner
+    rescheduleProcessingAnalysisDays: 0.25
+    parameters: {}
+
 ## @skip commonEnvVars
 commonEnvVars: &commonEnvVars
   <<: []

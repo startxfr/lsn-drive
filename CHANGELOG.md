@@ -10,6 +10,7 @@ and this project adheres to
 
 ### Added
 
+- ✨(helm) wire the file-scanner malware backend (`malwareDetection.fileScanner`): one JSON variable built with `$(VAR)` from a Secret, the key never a value
 - ✨(backend) add file-scanner malware webhook endpoint
 - 🔧(backend) make malware reschedule delay configurable
 - 🤖(agents) add AGENTS.md and AI skills
