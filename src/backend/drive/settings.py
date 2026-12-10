@@ -99,6 +99,18 @@ class Base(Configuration):
     # Django's default, made explicit because setup_prometheus_metrics may add
     # to it in place: Production redefines it with the probes
     SECURE_REDIRECT_EXEMPT = []
+    # More URLs served over plain http although SECURE_SSL_REDIRECT is on, as regexes
+    # matched against the path without its leading slash, comma separated in the
+    # environment variable SECURE_REDIRECT_EXEMPT. They come in addition to the
+    # probes and /metrics, never in place of them (post_setup adds them to
+    # SECURE_REDIRECT_EXEMPT). Empty by default. The Helm chart sets the file-scanner
+    # webhook when the scanner is on: the scanner calls it inside the cluster, signed,
+    # without the X-Forwarded-Proto header that marks a request as secure.
+    SECURE_REDIRECT_EXEMPT_EXTRA = values.ListValue(
+        [],
+        environ_name="SECURE_REDIRECT_EXEMPT",
+        environ_prefix=None,
+    )
     SECRET_KEY = SecretFileValue(None)
 
     # Application definition
@@ -2022,12 +2034,22 @@ class Base(Configuration):
             cls.SECURE_REDIRECT_EXEMPT.append(metrics_pattern)
 
     @classmethod
+    def add_redirect_exemptions(cls):
+        """Add the exemptions of the environment to the built-in ones."""
+        # in place, like setup_prometheus_metrics: a reassignment would go unseen
+        for pattern in cls.SECURE_REDIRECT_EXEMPT_EXTRA:
+            if pattern not in cls.SECURE_REDIRECT_EXEMPT:
+                cls.SECURE_REDIRECT_EXEMPT.append(pattern)
+
+    @classmethod
     def post_setup(cls):
         """Post setup configuration.
         This is the place where you can configure settings that require other
         settings to be loaded.
         """
         super().post_setup()
+
+        cls.add_redirect_exemptions()
 
         # The SENTRY_DSN setting should be available to activate sentry for an environment
         if cls.SENTRY_DSN is not None:

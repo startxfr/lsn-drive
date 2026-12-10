@@ -503,6 +503,8 @@ Requires top level scope
 {{- $params := dict "callback_path" "core.malware_detection.malware_detection_callback" "base_url" "$(MALWARE_DETECTION_FILESCANNER_URL)" "jwt_private_key" "$(MALWARE_DETECTION_FILESCANNER_PRIVATE_KEY)" "jwt_issuer" "$(MALWARE_DETECTION_FILESCANNER_ISSUER)" "jwt_audience" ($fs.jwtAudience | default "file-scanner") "webhook_issuer" ($fs.webhookIssuer | default "file-scanner") "webhook_base_url" "$(MALWARE_DETECTION_FILESCANNER_WEBHOOK_URL)/api/v1.0/webhooks/malware" -}}
 {{- $params = merge $params ($fs.parameters | default dict) -}}
 {{- $_ := set $defaults "MALWARE_DETECTION_BACKEND" "lasuite.malware_detection.backends.filescanner.FileScannerBackend" -}}
+{{- /* the scanner calls the webhook inside the cluster over plain http, signed, without X-Forwarded-Proto: the app would redirect it to https and the verdict would be lost */ -}}
+{{- $_ := set $defaults "SECURE_REDIRECT_EXEMPT" "^api/v1\\.0/webhooks/malware/" -}}
 {{- $_ := set $defaults "MALWARE_DETECTION_PARAMETERS" ($params | toJson) -}}
 {{- $_ := set $defaults "MALWARE_DETECTION_RESCHEDULE_PROCESSING_ANALYSIS_DAYS" ($fs.rescheduleProcessingAnalysisDays | default 0.25 | toString) -}}
 {{- $set := .Values.backend.envVars | default dict -}}

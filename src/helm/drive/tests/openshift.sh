@@ -193,6 +193,9 @@ oidcpods=$(helm template d "$chart" "${fs[@]}" | grep -c 'name: "OIDC_OP_URL"')
 count "malware: the same pods get it as the OIDC settings"             "$oidcpods" 'name: "MALWARE_DETECTION_PARAMETERS"' "${fs[@]}"
 count "malware: the backend is the FileScannerBackend"                  "$oidcpods" 'value: "lasuite.malware_detection.backends.filescanner.FileScannerBackend"' "${fs[@]}"
 count "malware: the reschedule delay is short (0.25 day)"               "$oidcpods" 'value: "0.25"' "${fs[@]}"
+count "malware: the webhook is exempt from the https redirect (same pods)"  "$oidcpods" 'value: "\^api/v1\\\\\.0/webhooks/malware/"' "${fs[@]}"
+count "malware: no redirect exemption by default"                      0 'SECURE_REDIRECT_EXEMPT' --set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/x
+count "malware: an exemption of backend.envVars wins"                   0 'webhooks/malware/"' "${fs[@]}" --set 'backend.envVars.SECURE_REDIRECT_EXEMPT=^custom/'
 count "malware: a backend of backend.envVars wins"                      0 'FileScannerBackend' "${fs[@]}" --set backend.envVars.MALWARE_DETECTION_BACKEND=lasuite.malware_detection.backends.dummy.DummyBackend
 count "malware: a plain value replaces the Secret key (URL, issuer, webhook)" 3 'value: "(http://fs.ns.svc|drive|http://drive-backend.ns.svc)"' "${fs[@]}" --set malwareDetection.fileScanner.baseUrl=http://fs.ns.svc --set malwareDetection.fileScanner.jwtIssuer=drive --set malwareDetection.fileScanner.webhookBaseUrl=http://drive-backend.ns.svc --show-only templates/backend_deployment.yaml
 if python3 - "$chart" "${fs[@]}" <<'PYEOF'
@@ -222,6 +225,7 @@ for d in docs:
                 if p[field] != "$(MALWARE_DETECTION_FILESCANNER_%s)" % var: errs.append(name + ": " + field + " not by reference")
             if p["webhook_base_url"] != "$(MALWARE_DETECTION_FILESCANNER_WEBHOOK_URL)/api/v1.0/webhooks/malware": errs.append(name + ": webhook_base_url")
             if p["callback_path"] != "core.malware_detection.malware_detection_callback": errs.append(name + ": callback_path")
+            if env[names.index("SECURE_REDIRECT_EXEMPT")].get("value") != r"^api/v1\.0/webhooks/malware/": errs.append(name + ": redirect exemption")
 if seen < 8 or errs: print(seen, "; ".join(errs)); sys.exit(1)
 PYEOF
 then ok "malware: every setting is read from the Secret before the JSON that uses it, and no key is a value"; else ko "malware: settings, references and order"; fi
