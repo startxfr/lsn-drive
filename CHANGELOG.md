@@ -10,6 +10,8 @@ and this project adheres to
 
 ### Added
 
+- ✨(backend) add file-scanner malware webhook endpoint
+- 🔧(backend) make malware reschedule delay configurable
 - 🤖(agents) add AGENTS.md and AI skills
 - ✨(helm) add an `openshift` flag: Routes, restricted security context
 - ✨(helm) add placement, serviceAccountName and envFrom to every workload
