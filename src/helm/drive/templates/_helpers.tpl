@@ -446,6 +446,8 @@ Requires top level scope
 {{- $_ := set $defaults "FRONTEND_SILENT_LOGIN_ENABLED" "True" -}}
 {{- end -}}
 {{- $_ := set $defaults "SESSION_ENGINE" ($oidc.sessionEngine | default "django.contrib.sessions.backends.cached_db") -}}
+{{- /* OIDC_OP_URL is the issuer that the back-channel logout token must carry in `iss`: django-lasuite compares the two strings exactly, so it is the public URL of the realm without a trailing slash, never internalIssuer */ -}}
+{{- $_ := set $defaults "OIDC_OP_URL" $issuer -}}
 {{- else if eq $preset "proconnect" -}}
 {{- $_ := set $defaults "OIDC_OP_AUTHORIZATION_ENDPOINT" (printf "%s/api/v2/authorize" $issuer) -}}
 {{- $_ := set $defaults "OIDC_OP_LOGOUT_ENDPOINT" (printf "%s/api/v2/session/end" $issuer) -}}

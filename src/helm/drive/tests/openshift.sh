@@ -116,6 +116,15 @@ count "sso keycloak: the winning engine is the envVar" 1 'value: "my.Engine"' "$
 count "sso keycloak: a backend envVar wins on silent login" 1 'name: "FRONTEND_SILENT_LOGIN_ENABLED"' "${oidc[@]}" --set backend.envVars.FRONTEND_SILENT_LOGIN_ENABLED=False
 count "sso proconnect: neither setting"               0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
 count "sso none: neither setting"                     0 'name: "(FRONTEND_SILENT_LOGIN_ENABLED|SESSION_ENGINE)"' --show-only templates/backend_deployment.yaml
+# the back-channel logout compares the iss of the logout token with OIDC_OP_URL, exactly (django-lasuite)
+count "logout keycloak: OIDC_OP_URL is set"            1 'name: "OIDC_OP_URL"' "${oidc[@]}"
+count "logout keycloak: OIDC_OP_URL is the issuer"     1 'value: "https://kc.example.com/realms/drive"$' "${oidc[@]}"
+count "logout keycloak: a trailing slash is dropped"   1 'value: "https://kc.example.com/realms/drive"$' "${oidc[@]}" --set oidc.issuer=https://kc.example.com/realms/drive/
+count "logout keycloak: not the internal issuer"       1 'value: "https://kc.example.com/realms/drive"$' "${oidc[@]}" --set oidc.internalIssuer=http://kc:8080/realms/drive
+count "logout keycloak: a backend envVar wins"         1 'value: "https://other.example.com/realms/x"' "${oidc[@]}" --set backend.envVars.OIDC_OP_URL=https://other.example.com/realms/x
+count "logout keycloak: and the issuer is not rendered" 0 'value: "https://kc.example.com/realms/drive"$' "${oidc[@]}" --set backend.envVars.OIDC_OP_URL=https://other.example.com/realms/x
+count "logout proconnect: no OIDC_OP_URL"              0 'name: "OIDC_OP_URL"' --set oidc.preset=proconnect --set oidc.issuer=https://pc.example.com --show-only templates/backend_deployment.yaml
+count "logout none: no OIDC_OP_URL"                    0 'name: "OIDC_OP_URL"' --show-only templates/backend_deployment.yaml
 # the clearsessions CronJob (WP-0013 C4): only when the sessions are in the database (the four default cronjobs of the chart stay)
 cs=(--show-only templates/backend_cronjob_list.yaml)
 kc=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive)

@@ -16,6 +16,7 @@ and this project adheres to
 - ✨(helm) add an `oidc.preset` (keycloak, proconnect) for the backend
 - ✨(helm) turn on silent login and database sessions with the `keycloak` preset (`oidc.silentLogin`, `oidc.sessionEngine`), for single sign-on and OIDC back-channel logout inside a Suite
 - ✨(helm) run `clearsessions` daily when the sessions are kept in the database (`backend.clearSessions`)
+- ✨(helm) set `OIDC_OP_URL` to the issuer with the `keycloak` preset: the OIDC back-channel logout compares it with the `iss` of the logout token
 - ✨(backend) read SESSION_ENGINE from the environment, to run database-backed sessions (cached_db) for OIDC back-channel logout
 - ✨(helm) serve `/media/` and its preview through an in-chart nginx proxy
 
