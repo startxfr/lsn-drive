@@ -35,6 +35,7 @@ and this project adheres to
 - 🔒️(backend) restrict changes to owner invitations to owners
 - 🔒️(backend) duplicate at the user root when the folder is read-only
 - ⚡️(backend) speed up nb_accesses cache invalidation on large subtrees
+- 🐛(helm) keep the name of a CronJob within 52 characters, with a hash of the full name when it is longer
 
 ## [v1.2.0] - 2026-12-02
 

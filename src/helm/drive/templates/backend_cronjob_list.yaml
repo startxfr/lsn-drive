@@ -10,7 +10,7 @@ items:
   - apiVersion: batch/v1
     kind: CronJob
     metadata:
-      name: {{ $fullName }}-{{ .name }}
+      name: {{ include "drive.cronjob.name" (dict "fullName" $fullName "job" .name) }}
       namespace: {{ $.Release.Namespace | quote }}
       labels:
         {{- include "drive.common.labels" (list $ $component) | nindent 8 }}
@@ -23,7 +23,7 @@ items:
         spec:
           template:
             metadata:
-              name: {{ $fullName }}-{{ .name }}
+              name: {{ include "drive.cronjob.name" (dict "fullName" $fullName "job" .name) }}
               labels:
                 {{- include "drive.common.selectorLabels" (list $ "backend-cronjob") | nindent 16 }}
             spec:

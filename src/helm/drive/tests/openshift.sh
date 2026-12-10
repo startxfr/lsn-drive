@@ -169,6 +169,22 @@ print(seen, "; ".join(bad) or "none")
 ' 2>&1)
 set -- $verdict
 if [ "${2:-}" = "none" ] && [ "${1:-0}" -ge 9 ]; then ok "volumes: a secret extra volume is a secret in all $1 pod specs"; else ko "volumes: $verdict"; fi
+# CronJob names: at most 52 characters (the limit of a CronJob name), unique, and kept as they are when they fit
+longrelease=ctl-drive-release-name-for-the-length-test
+cronnames() { helm template "$1" "$chart" "${@:2}" | python3 -c '
+import sys, yaml
+for d in yaml.safe_load_all(sys.stdin):
+    if not d: continue
+    for i in (d["items"] if d.get("kind") == "CronJobList" else [d]):
+        if i.get("kind") == "CronJob": print(i["metadata"]["name"])
+'; }
+cronargs=(--set oidc.preset=keycloak --set oidc.issuer=https://kc.example.com/realms/drive)   # the four default cronjobs and clearsessions
+names=$(cronnames "$longrelease" "${cronargs[@]}"); n=$(grep -c . <<<"$names"); u=$(sort -u <<<"$names" | grep -c .)
+longest=$(awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }' <<<"$names")
+if [ "$n" -ge 5 ] && [ "$n" = "$u" ] && [ "$longest" -le 52 ]; then ok "cronjob names: $n of a long release are unique and at most 52 characters (longest $longest)"
+else ko "cronjob names: $n names, $u unique, longest $longest"; fi
+if cronnames drive "${cronargs[@]}" | grep -qx 'drive-backend-reschedule-processing-malware-analysis'; then ok "cronjob names: a name of exactly 52 characters is kept (drive-backend-reschedule-processing-malware-analysis)"
+else ko "cronjob names: drive-backend-reschedule-processing-malware-analysis is not rendered as it is with the release drive"; fi
 # auto follows the cluster
 count "auto: Ingress without the Route API"    2 '^kind: Ingress$' --set openshift=auto "${hosts[@]}"
 count "auto: Routes with the Route API"        5 '^kind: Route$'   --set openshift=auto --api-versions route.openshift.io/v1 "${hosts[@]}"
